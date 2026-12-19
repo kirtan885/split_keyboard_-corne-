@@ -1,0 +1,21 @@
+KIRTAN KEYPAD + OLED QMK TEST
+
+YD-RP2040 16 MB. One board, one keypad, one 128x64 I2C SSD1306 OLED.
+Unplug USB before wiring. OLED VCC to 3V3, GND to GND, SDA to GP4,
+SCL to GP5. Keypad R1-R4 to GP6-GP9, C1-C4 to GP10-GP13.
+Use the labels on your own display and board.
+
+Hold BOOT while connecting USB, release it, and copy
+kirtan_keypad_oled.uf2 onto RPI-RP2. The Pico will restart.
+The OLED should show KIRTAN KEYPAD, OLED READY, and a keypad legend.
+In Notepad tap all keys in row order: 1234567890abcdef.
+RGB should be blue on release and green while a key is held.
+
+OLED uses I2C address 0x3C. A screen using 0x3D needs a rebuild.
+If the screen is blank, report whether keys and RGB still work.
+You can restore the previous keypad UF2 using BOOT mode.
+
+Editable QMK source is in keyboards/kirtan/keypad4x4.
+Build using QMK commit 261e936c14c7b732a2fd6c9bd2a5ac4f405a987f
+and command make kirtan/keypad4x4:default.
+Build validated; combined hardware behavior requires your test.

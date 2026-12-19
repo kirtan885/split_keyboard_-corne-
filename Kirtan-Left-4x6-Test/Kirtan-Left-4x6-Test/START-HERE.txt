@@ -1,0 +1,12 @@
+LEFT-HALF 4x6 TEST FOR YD-RP2040
+Connect rows R1-R4 to GP6-GP9, columns C1-C6 to GP10-GP15.
+OLED: SDA GP4, SCL GP5, VCC 3V3, GND GND.
+Uses SSD1306 OLED address 0x3C, and diode direction COL2ROW.
+Flash kirtan_lefttest_default.uf2 via RPI-RP2 with BOOT held at USB plug-in.
+The test maps electrical matrix positions to A-X, not the keycap labels.
+Press each key once, noting its printed character and physical position.
+Unexpected output or silence may indicate mismatched row/column wiring or diode direction.
+RGB is blue after release and green when held. OLED shows LEFT 4X6 TEST.
+Source built using QMK commit 261e936c14c7b732a2fd6c9bd2a5ac4f405a987f.
+Build with: qmk compile -kb kirtan/lefttest -km default
+This is a standalone left-half test, not split firmware.

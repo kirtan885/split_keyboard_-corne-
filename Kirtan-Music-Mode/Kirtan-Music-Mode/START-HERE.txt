@@ -1,0 +1,25 @@
+KIRTAN LEFT KEYBOARD - MUSIC DISPLAY FIX
+
+This fixes the swapped music actions and changes the OLED redraw timing.
+The layout, symbols layer, rotated OLED, existing Spotify bridge protocol,
+and RGB-off setting are retained.
+
+1. Close the old Spotify bridge, if it is running, before flashing.
+2. Hold BOOT while connecting USB and copy left-music-fixed.uf2 to RPI-RP2.
+3. Start the previously installed Spotify bridge, if it is not already running.
+4. Hold the rightmost layer thumb key, tap top-left Tab once, tap Alt twice,
+   then release the thumb. Tap each within five seconds of the preceding one.
+5. In music mode:
+   C = play/pause, V = next track, X = previous track
+   Q = mute, A = volume up, Z = volume down
+   Hold A or Z to repeat. Tap the layer thumb to return to normal.
+
+Only firmware is supplied here. Your current Windows bridge and startup setup
+can continue to be used. Windows must expose Spotify Desktop's media metadata
+to the bridge. If the screen shows Waiting for PC, check that bridge.log
+in Kirtan-Music-Mode is receiving errors and that Spotify Desktop is open.
+
+Editable source is under keyboards/kirtan/leftplayerfix. QMK revision:
+261e936c14c7b732a2fd6c9bd2a5ac4f405a987f
+Build: qmk compile -kb kirtan/leftplayerfix -km default
+Compiled and tested locally. Physical OLED and music controls need your test.

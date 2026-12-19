@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Pico RGB control</title>
+<style>body{font:20px system-ui;margin:3rem}button,input{font:inherit;margin:.4rem;padding:.4rem}</style>
+<h1>Pico RGB control</h1>
+<button id="connect">Connect to Pico</button>
+<label>Color <input id="color" type="color" value="#ff0000"></label>
+<button id="apply" disabled>Apply color</button>
+<p id="status" role="status">Connect one Pico by USB.</p>
+<script>
+const el = id => document.getElementById(id);
+let writer;
+el("connect").onclick = async () => {
+  let port, reader;
+  el("connect").disabled = true;
+  try {
+    if (!navigator.serial) throw Error("Open this page in desktop Edge or Chrome.");
+    port = await navigator.serial.requestPort();
+    await port.open({baudRate: 115200});
+    writer = port.writable.getWriter();
+    reader = port.readable.getReader();
+    el("apply").disabled = false;
+    el("status").textContent = "Connected. Choose a color and click Apply color.";
+    let buffer = "";
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buffer += new TextDecoder().decode(value);
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) el("status").textContent = "Board reply: " + line;
+    }
+    el("status").textContent = "Disconnected.";
+  } catch (error) {
+    el("status").textContent = error.message;
+  } finally {
+    reader?.releaseLock();
+    writer?.releaseLock();
+    writer = undefined;
+    if (port) await port.close().catch(() => {});
+    el("apply").disabled = true;
+    el("connect").disabled = false;
+  }
+};
+el("apply").onclick = async () => {
+  try {
+    await writer.write(new TextEncoder().encode(el("color").value + "\n"));
+  } catch (error) {
+    el("status").textContent = error.message;
+  }
+};
+</script></html>

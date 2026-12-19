@@ -1,0 +1,13 @@
+KIRTAN SPOTIFY QUEUE - EXPERIMENTAL ANDROID TEST
+
+This package includes a UF2 keyboard firmware and an Android app. Both are needed for queue controls. Keep a copy of your previous UF2 to restore it.
+
+1. Install Kirtan-Music-Queue.apk on your Android phone. This is signed with the same local key as the previous Kirtan Music Bridge test build and should update it.
+2. Connect only the left Pico to the computer while holding BOOT. Copy left-queue-test.uf2 to RPI-RP2. The drive will disappear when it restarts. This replaces the currently installed firmware. To undo, flash your earlier UF2 in the same way.
+3. Connect the Pico to the phone with a data-capable USB-C cable or OTG adapter. Open the Kirtan app, enable notification access and grant keyboard USB permission. Play Spotify.
+4. Enter music mode: hold the symbols thumb key, tap Tab once and Alt twice, then release the thumb. Press G to open queue, T to move up, B to move down, G to play the selected song, or Tab to return to the current song screen. G after a selection returns to the player.
+5. If the display says Queue not available, Android's Spotify session did not provide both a queue and direct queue selection. This depends on Spotify and cannot be guaranteed by the firmware. Short names appear on the 128x64 OLED. Queue commands may take a second or more.
+
+Status: compiled and APK signature verified; neither has been tested with a physical phone or keyboard. Queue access and selection need real-device verification. For safety do not flash two boards at once. Use the separate QMK source in keyboards/ to customize; Android sources are in android-source/. This version supports Android queue operations, not the Windows Spotify bridge.
+
+Privacy: Android notification access can expose notifications. The app reads Spotify media-session metadata and requests no internet permission.

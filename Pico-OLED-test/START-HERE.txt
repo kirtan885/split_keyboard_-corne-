@@ -1,0 +1,16 @@
+YD-RP2040 OLED TEST
+
+CircuitPython must already be installed. Disconnect USB before wiring.
+OLED VCC -> 3V3, GND -> GND, SCL -> GP5, SDA -> GP4.
+Confirm the labels printed on your own display.
+
+Keep a backup of the current code.py on your PC if you want to restore the RGB test.
+Copy code.py to the root of CIRCUITPY, replacing the existing code.py.
+Copy the contents of this package's lib folder into CIRCUITPY's existing lib folder.
+Keep any other files already in lib.
+Unplug and reconnect USB. A square should move within a border.
+Press the board's USR button to pause or resume the square.
+The OLED controller is assumed to be SSD1306. If blank, check wiring and address.
+
+The SSD1306 driver is by Adafruit Industries and contributors, MIT licensed.
+Source: https://github.com/adafruit/Adafruit_CircuitPython_DisplayIO_SSD1306

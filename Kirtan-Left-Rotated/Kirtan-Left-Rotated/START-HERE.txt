@@ -1,0 +1,13 @@
+LEFT 4x6 TEST - ROTATED OLED
+
+Connect rows R1-R4 to GP6-GP9 and columns C1-C6 to GP10-GP15.
+OLED SDA GP4, SCL GP5, VCC 3V3, GND GND. SSD1306 address 0x3C.
+This assumes COL2ROW diode direction.
+Hold BOOT while connecting USB, release, copy left-rotated-oled.uf2 to RPI-RP2.
+The display is rotated 180 degrees. Onboard RGB LED is disabled.
+Press each key once. Notepad types letters a-x according to matrix position.
+The display shows the last key letter and its electrical row and column.
+This is a diagnostic left-half build, not split keyboard firmware.
+Rebuild from keyboards/kirtan/lefttest at QMK commit
+261e936c14c7b732a2fd6c9bd2a5ac4f405a987f:
+qmk compile -kb kirtan/lefttest -km default

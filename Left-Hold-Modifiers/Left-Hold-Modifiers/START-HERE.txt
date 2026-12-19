@@ -1,0 +1,10 @@
+LEFT KEYBOARD - HOLD ALT AND SHIFT
+Flash left-spotify-hold.uf2 via the RPI-RP2 boot drive.
+Hold Shift while pressing a letter to capitalize it.
+Hold Alt while pressing another key for an Alt shortcut.
+The same Spotify bridge and rotated OLED setup are supported.
+This firmware builds on the previously mapped 4x6 left-half layout.
+The editable source is under keyboards/kirtan/leftmusichold.
+Build command: qmk compile -kb kirtan/leftmusichold -km default
+QMK commit: 261e936c14c7b732a2fd6c9bd2a5ac4f405a987f
+The build and UF2 structure were checked. Physical testing is needed.

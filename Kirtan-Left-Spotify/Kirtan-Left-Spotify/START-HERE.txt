@@ -1,0 +1,42 @@
+KIRTAN LEFT KEYBOARD
+
+Flash ONE UF2: left-keyboard.uf2 for the keyboard alone, or left-spotify.uf2
+to also show Spotify Desktop information using the Windows bridge.
+Use BOOT and copy the UF2 onto RPI-RP2. Your original test UF2 remains a fallback.
+This is a standalone left half; it does not yet connect to the right half.
+
+LAYOUT (physical order)
+Tab Q W E R T
+One-shot Alt A S D F G
+One-shot Shift Z X C V B
+Thumbs: Ctrl | tap Enter / hold Windows | tap Tab / hold Symbols
+Symbols while holding rightmost thumb:
+[base] ! @ # $ %
+[base] 1 2 3 4 5
+~ = | < [ {
+The picture uses Command/Option labels; mapped here to Windows GUI/Alt.
+Blank symbol cells pass through to their base key.
+The right-side navigation and Fn layer controls are not present yet.
+Shifted symbols assume the Windows US keyboard layout.
+OLED is rotated 180 degrees, RGB disabled.
+
+SPOTIFY DESKTOP BRIDGE ON WINDOWS
+Use standard 64-bit Windows Python 3.11 or newer. In Windows PowerShell,
+open this extracted folder and run:
+    py -3 -m venv .venv
+    .\.venv\Scripts\python.exe -m pip install hid winrt-Windows.Media.Control
+    .\.venv\Scripts\python.exe spotify_bridge.py
+
+Keep the bridge running and play a track in Spotify Desktop on this PC.
+Only one keyboard using this firmware should be connected. The screen will
+show up to 15 ASCII characters of the track and artist. It says Waiting for PC
+when the bridge isn't sending; Spotify not detected when no Spotify session
+is found. The bridge uses the Windows media session, so Spotify must publish
+its metadata to Windows. No Spotify login is requested by this bridge.
+Close the terminal or press Ctrl+C to stop.
+
+QMK source is in keyboards/kirtan. Build against QMK commit
+261e936c14c7b732a2fd6c9bd2a5ac4f405a987f:
+qmk compile -kb kirtan/left21 -km default
+qmk compile -kb kirtan/leftmusic -km default
+Both builds compiled. Physical keyboard and Windows bridge require testing.

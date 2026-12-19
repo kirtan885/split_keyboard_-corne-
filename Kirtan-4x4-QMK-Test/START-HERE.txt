@@ -1,0 +1,59 @@
+Kirtan's 4x4 QMK bench test
+==========================
+
+Target: YD-RP2040 16 MB USB-C (Probots PRO5516), one passive
+8-contact 4x4 keypad, and the board's existing RGB LED on GP23.
+This is not a stock Raspberry Pi Pico with an external RGB LED.
+
+1. Put the board on a non-conductive surface. Leave the OLED and all
+   keypad wires disconnected for the first boot.
+2. Hold BOOT while plugging in a known USB-C data cable. Release BOOT
+   once the RPI-RP2 drive appears in Windows File Explorer.
+3. Copy kirtan_keypad4x4_default.uf2 to RPI-RP2. The drive should vanish
+   and the board restarts as a USB keyboard. The RGB should be dim blue.
+   This replaces any current firmware. Back up programs from the board
+   first if you already use it for another project.
+4. Unplug USB. Identify row and column pins on your actual keypad.
+   Connect R1-R4 to GP6, GP7, GP8, GP9 and C1-C4 to GP10, GP11, GP12,
+   GP13 in order. GP numbers are the labels on the board, not physical
+   pin numbers. For the passive keypad use only these eight signal
+   wires. No VCC or GND. No additional RGB wiring. If the header is
+   unlabeled, do not assume its order.
+5. Reconnect USB. Open Notepad. Tap one key at a time left-to-right,
+   top-to-bottom. Expected output: 1234567890abcdef
+   The RGB should turn green while the key is held, blue on release.
+   Test single keys only: a passive matrix can exhibit ghost presses
+   when several buttons are pressed at the same time.
+6. Characters present but out of order: check row/column identity and
+   order. Blue without characters: check keypad header and jumpers.
+   No blue: confirm this is the YD-RP2040 variant with RGB on GP23.
+   A plain power LED staying lit is not the RGB result.
+
+Unlabeled keypad: disconnect it completely. In continuity mode, find
+the connected pair while holding each top-row button. The shared
+contact is R1; the four other contacts are C1 through C4. Repeat for
+the left-column buttons. Their shared contact is C1, and the other
+contacts are R1 through R4.
+
+Edit/rebuild
+============
+Install QMK MSYS for Windows from https://docs.qmk.fm/newbs_getting_started
+and run qmk setup. The source folder structure inside this ZIP mirrors
+the qmk_firmware checkout. Copy keyboards/kirtan/keypad4x4 to the same
+path there. Run this in QMK MSYS:
+
+    qmk compile -kb kirtan/keypad4x4 -km default
+
+keyboard.json defines the board, row and column pins, the 4x4 layout
+and GP23 RGB. keymap.c sets the characters and RGB response. config.h
+selects standard SPI reads at boot. rules.mk selects the generic
+RP2040 board configuration. Those are the only project files.
+
+Exact base QMK source (including pointers to the exact dependency commits):
+https://github.com/qmk/qmk_firmware/tree/261e936c14c7b732a2fd6c9bd2a5ac4f405a987f
+Use 'git submodule update --init --recursive' after checking out that
+commit to reproduce its dependencies. Compiler: Arm GNU 14.3.Rel1.
+QMK licensing: https://github.com/qmk/qmk_firmware/blob/261e936c14c7b732a2fd6c9bd2a5ac4f405a987f/LICENSE
+
+The firmware was compiled, but the physical keypad, RGB, and board
+have not been tested. This is a bench test, not the full Lily58 build.
