@@ -19,4 +19,4 @@
 
 // Dynamic keymaps (default 4 layers) + 28-byte persistent Studio settings block in EEPROM.
 #define EECONFIG_USER_DATA_SIZE 28
-#define EECONFIG_USER_DATA_VERSION 0x4B4C0002UL
+#define EECONFIG_USER_DATA_VERSION 0x4B4C0003UL

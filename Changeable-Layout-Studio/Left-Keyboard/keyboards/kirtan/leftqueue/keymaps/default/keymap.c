@@ -170,8 +170,16 @@ static void fill_default_studio_cfg(studio_cfg_t *cfg) {
     cfg->rgb_brightness  = 12;
 }
 
-static void sanitize_studio_cfg(studio_cfg_t *cfg) {
-    if (cfg->tapping_term < 50 || cfg->tapping_term > 600) cfg->tapping_term = TAPPING_TERM;
+static bool sanitize_studio_cfg(studio_cfg_t *cfg) {
+    if (cfg->tapping_term == 0 && cfg->mouse_speed_pct == 0 && cfg->joy_x_center == 0 && cfg->joy_y_center == 0) {
+        fill_default_studio_cfg(cfg);
+        return true;
+    }
+    if (cfg->tapping_term < 50 || cfg->tapping_term > 600) {
+        cfg->tapping_term = TAPPING_TERM;
+        return true;
+    }
+    return false;
 }
 
 static void queue_studio_reply(const uint8_t *pkt) {
@@ -196,6 +204,13 @@ static uint8_t compute_combined_layers(void) {
     return combined;
 }
 
+void eeconfig_init_user_datablock(void) {
+    // Runs inside quantum_init()->eeconfig_prepare_datablocks() before keyboard_post_init_user.
+    fill_default_studio_cfg(&studio_cfg);
+    eeconfig_update_user_datablock(&studio_cfg, 0, sizeof(studio_cfg));
+    dynamic_keymap_reset();
+}
+
 void eeconfig_init_user(void) {
     fill_default_studio_cfg(&studio_cfg);
     eeconfig_update_user_datablock(&studio_cfg, 0, sizeof(studio_cfg));
@@ -205,10 +220,12 @@ void eeconfig_init_user(void) {
 void keyboard_post_init_user(void) {
     usb_ready = true;
     if (!eeconfig_is_user_datablock_valid()) {
-        eeconfig_init_user();
+        eeconfig_init_user_datablock();
     } else {
         eeconfig_read_user_datablock(&studio_cfg, 0, sizeof(studio_cfg));
-        sanitize_studio_cfg(&studio_cfg);
+        if (sanitize_studio_cfg(&studio_cfg)) {
+            eeconfig_update_user_datablock(&studio_cfg, 0, sizeof(studio_cfg));
+        }
     }
     rgblight_disable_noeeprom();
 }

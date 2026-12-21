@@ -51,15 +51,21 @@ static void fill_default_cfg(studio_cfg_t *cfg) {
     memcpy(cfg->rgb_colors, default_palette, sizeof(default_palette));
 }
 
-static void sanitize_cfg(studio_cfg_t *cfg) {
-    if (cfg->tapping_term < 50 || cfg->tapping_term > 600) cfg->tapping_term = TAPPING_TERM;
-    if (cfg->mouse_speed_pct < 10 || cfg->mouse_speed_pct > 400) cfg->mouse_speed_pct = 100;
-    if (cfg->joy_x_center > 1023) cfg->joy_x_center = JOYSTICK_X_CENTER;
-    if (cfg->joy_y_center > 1023) cfg->joy_y_center = JOYSTICK_Y_CENTER;
-    if (cfg->joy_deadzone < 2 || cfg->joy_deadzone > 80) cfg->joy_deadzone = JOYSTICK_DEADZONE;
-    if (cfg->joy_throttle_ms < 2 || cfg->joy_throttle_ms > 30) cfg->joy_throttle_ms = 8;
-    if (cfg->joy_click_btn > 3) cfg->joy_click_btn = 0;
-    if (cfg->rgb_brightness > 100) cfg->rgb_brightness = 100;
+static bool sanitize_cfg(studio_cfg_t *cfg) {
+    bool modified = false;
+    if (cfg->tapping_term == 0 && cfg->mouse_speed_pct == 0 && cfg->joy_x_center == 0 && cfg->joy_y_center == 0) {
+        fill_default_cfg(cfg);
+        return true;
+    }
+    if (cfg->tapping_term < 50 || cfg->tapping_term > 600) { cfg->tapping_term = TAPPING_TERM; modified = true; }
+    if (cfg->mouse_speed_pct < 10 || cfg->mouse_speed_pct > 400) { cfg->mouse_speed_pct = 100; modified = true; }
+    if (cfg->joy_x_center < 50 || cfg->joy_x_center > 970) { cfg->joy_x_center = JOYSTICK_X_CENTER; modified = true; }
+    if (cfg->joy_y_center < 50 || cfg->joy_y_center > 970) { cfg->joy_y_center = JOYSTICK_Y_CENTER; modified = true; }
+    if (cfg->joy_deadzone < 2 || cfg->joy_deadzone > 80) { cfg->joy_deadzone = JOYSTICK_DEADZONE; modified = true; }
+    if (cfg->joy_throttle_ms < 2 || cfg->joy_throttle_ms > 30) { cfg->joy_throttle_ms = 8; modified = true; }
+    if (cfg->joy_click_btn > 3) { cfg->joy_click_btn = 0; modified = true; }
+    if (cfg->rgb_brightness > 100) { cfg->rgb_brightness = 100; modified = true; }
+    return modified;
 }
 
 static void apply_runtime_cfg(void) {
@@ -92,6 +98,15 @@ void rightcorne_reset_studio_defaults(void) {
     apply_runtime_cfg();
 }
 
+void eeconfig_init_kb_datablock(void) {
+    // Runs inside quantum_init()->eeconfig_prepare_datablocks() before keyboard_post_init_kb.
+    fill_default_cfg(&studio_cfg);
+    eeconfig_update_kb_datablock(&studio_cfg, 0, sizeof(studio_cfg));
+#ifdef DYNAMIC_KEYMAP_ENABLE
+    dynamic_keymap_reset();
+#endif
+}
+
 void eeconfig_init_kb(void) {
     fill_default_cfg(&studio_cfg);
     eeconfig_update_kb_datablock(&studio_cfg, 0, sizeof(studio_cfg));
@@ -103,10 +118,12 @@ void eeconfig_init_kb(void) {
 
 void keyboard_post_init_kb(void) {
     if (!eeconfig_is_kb_datablock_valid()) {
-        eeconfig_init_kb();
+        eeconfig_init_kb_datablock();
     } else {
         eeconfig_read_kb_datablock(&studio_cfg, 0, sizeof(studio_cfg));
-        sanitize_cfg(&studio_cfg);
+        if (sanitize_cfg(&studio_cfg)) {
+            eeconfig_update_kb_datablock(&studio_cfg, 0, sizeof(studio_cfg));
+        }
     }
     apply_runtime_cfg();
     keyboard_post_init_user();
