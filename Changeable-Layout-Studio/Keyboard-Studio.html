@@ -430,6 +430,36 @@
   .rgb-theme .rdesc { font-size: 10px; color: var(--muted); font-weight: 400; line-height: 1.3; }
   .rgb-swatches { display: flex; gap: 4px; align-items: center; }
   .rgb-swatches i { width: 16px; height: 10px; border-radius: 3px; border: 1px solid rgba(255,255,255,.2); display: inline-block; }
+  .keycap.test-held { background: #1d4ed8 !important; border-color: #60a5fa !important; color: #fff; box-shadow: 0 0 0 2px rgba(96,165,250,0.45); }
+  .keycap.test-ok { background: #166534; border-color: #22c55e; color: #ecfdf5; }
+  .keycap.test-chatter { background: #92400e !important; border-color: #f59e0b !important; color: #fef3c7; }
+  .tester-legend { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 12px; color: var(--muted); margin: 8px 0 12px; }
+  .t-dot { width: 11px; height: 11px; border-radius: 3px; display: inline-block; margin-right: 5px; vertical-align: -1px; }
+  .readout-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 10px; }
+  .readout-box { background: #0b0f14; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; text-align: center; }
+  .readout-box .rval { font-size: 20px; font-weight: 700; color: var(--text); font-family: ui-monospace, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .readout-box .rlbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-top: 3px; }
+  .mouse-pad {
+    background: #0b0f14;
+    border: 1px dashed #334155;
+    border-radius: 10px;
+    padding: 12px;
+    user-select: none;
+    cursor: crosshair;
+  }
+  .mouse-pad:hover { border-color: var(--accent-2); }
+  .mbtn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 7px; margin-top: 10px; }
+  .mbtn-chip {
+    padding: 7px 6px;
+    border-radius: 7px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    text-align: center;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .mbtn-chip.held { background: #1d4ed8; border-color: #60a5fa; color: #fff; }
+  .mbtn-chip.ok { background: #166534; border-color: #22c55e; color: #ecfdf5; }
 </style>
 </head>
 <body>
@@ -456,6 +486,7 @@
   <button class="tab active" data-tab="keymap">Keymap (4 Layers)</button>
   <button class="tab" data-tab="mouse">Joystick Mouse</button>
   <button class="tab" data-tab="tuning">RGB, Timing & OLED</button>
+  <button class="tab" data-tab="tester">Keyboard & Mouse Tester</button>
   <button class="tab" data-tab="api">REST API & Reset</button>
   <button class="tab" data-tab="downloads">Downloads & Firmware Archive</button>
 </div>
@@ -564,7 +595,7 @@
           <input id="rngDeadzone" type="range" min="2" max="60" step="1" value="14">
         </div>
         <div class="field">
-          <label>Polling Interval (ms) <span class="val" id="valThrottle">8 ms</span></label>
+          <label>Polling Interval (ms / Firmware Target Hz) <span class="val" id="valThrottle">8 ms (~125 Hz)</span></label>
           <input id="rngThrottle" type="range" min="2" max="25" step="1" value="8">
         </div>
         <div class="field">
@@ -639,6 +670,8 @@
           <canvas id="joyCanvas" width="240" height="240"></canvas>
           <div>
             <p><strong>Active Mode:</strong> <span id="liveJoyMode" style="color:var(--accent-2); font-weight:700;">Mouse Cursor</span></p>
+            <p><strong>Firmware Poll Setting:</strong> <span id="liveFwHz" style="color:var(--accent-2); font-weight:700;">125 Hz (8 ms)</span></p>
+            <p><strong>Live USB Mouse Poll Rate:</strong> <span id="liveMouseHz" style="color:#22c55e; font-weight:700;">0 Hz (Idle)</span> <span class="muted">(Peak <span id="liveMousePeakHz">0</span> Hz)</span></p>
             <p><strong>VRX (GP26):</strong> <span id="liveX">512</span> (center <span id="cfgCenterX">512</span>)</p>
             <p><strong>VRY (GP27):</strong> <span id="liveY">502</span> (center <span id="cfgCenterY">502</span>)</p>
             <p><strong>SW Click (GP28):</strong> <span id="liveSw">Released</span></p>
@@ -726,6 +759,91 @@
           <div>• <strong>Debounce & Timing:</strong> <code>DEBOUNCE 15 ms</code> · <code>TAP_CODE_DELAY 15 ms</code> · <code>QUICK_TAP_TERM 0 ms</code> · <code>COMBO_TERM 40 ms</code></div>
           <div>• <strong>USB Sync Bridge:</strong> Raw HID <code>0xFF60:0x61</code> relays layers (<code>L</code>), one-shot consume (<code>K</code>), and resync (<code>R</code>) across USB ports</div>
           <div>• <strong>Windows Key:</strong> Hold left middle thumb (<code>Win / Ent</code>) &gt; tapping term (<code>G</code> badge lights on OLED)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KEYBOARD & MOUSE TESTER TAB -->
+  <div id="tab-tester" class="view">
+    <div class="card">
+      <div class="layer-bar">
+        <div>
+          <strong style="font-size:15px;">Split Corne Key &amp; Mouse Tester</strong>
+          <div class="muted" id="testerStats">0 of 42 keys tested · 0 held now · No chatter</div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+          <select id="selTesterLayer" title="Which layer labels/matches to show">
+            <option value="auto">Layer: Auto (Follow Hardware)</option>
+            <option value="0">Layer 0: BASE</option>
+            <option value="1">Layer 1: SYMBOLS</option>
+            <option value="2">Layer 2: NAV</option>
+            <option value="3">Layer 3: FN</option>
+          </select>
+          <label class="check-row" style="margin:0; font-size:12px;"><input id="chkCaptureKeys" type="checkbox" checked>Lock Tab/Space/Arrows/F-keys</label>
+          <label style="font-size:12px; color:var(--muted);">Chatter (ms): <input id="numChatterMs" type="number" min="1" max="50" value="8" style="width:58px;"></label>
+          <button id="btnResetTester" class="primary">Reset Tester</button>
+        </div>
+      </div>
+
+      <div class="tester-legend">
+        <span><i class="t-dot" style="background:#21262d; border:1px solid #4b5563;"></i>Not pressed yet</span>
+        <span><i class="t-dot" style="background:#1d4ed8;"></i>Held now</span>
+        <span><i class="t-dot" style="background:#16a34a;"></i>Works (Tested)</span>
+        <span><i class="t-dot" style="background:#d97706;"></i>Chatter (&lt; threshold ms)</span>
+        <span class="muted">· Press keys, hold <code>L1</code>/<code>L2</code>/<code>FN</code> (auto-lights layer keys!), click Mouse &amp; Scroll keys.</span>
+      </div>
+
+      <div class="split-board">
+        <div class="half-box">
+          <div class="half-head">
+            <strong>Left Half Test Matrix (4×6)</strong>
+            <span id="testerLeftStatus">Layer 0: BASE</span>
+          </div>
+          <div id="testerLeftGrid" class="corne-grid"></div>
+        </div>
+        <div class="half-box">
+          <div class="half-head">
+            <strong>Right Half Test Matrix (4×6)</strong>
+            <span id="testerRightStatus">Layer 0: BASE</span>
+          </div>
+          <div id="testerRightGrid" class="corne-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Keycodes Detected &amp; Live Chatter Log</h2>
+        <div class="readout-3">
+          <div class="readout-box"><div class="rval" id="detEventKey">—</div><div class="rlbl">Event Key</div></div>
+          <div class="readout-box"><div class="rval" id="detCodeQmk">—</div><div class="rlbl">Code / QMK</div></div>
+          <div class="readout-box"><div class="rval" id="detKeyCode">—</div><div class="rlbl">KeyCode / Timing</div></div>
+        </div>
+        <pre id="testerLog" style="height:210px; overflow-y:auto; font-size:11.5px; line-height:1.45;">Ready — press any key on Left or Right keyboard to test switches and measure chatter...</pre>
+      </div>
+
+      <div class="card">
+        <h2>Live Polling Rate &amp; Mouse Click / Scroll Tester</h2>
+        <div class="readout-3">
+          <div class="readout-box"><div class="rval" id="tstLiveHz" style="color:#22c55e;">0 Hz</div><div class="rlbl">Live Mouse Poll Rate</div></div>
+          <div class="readout-box"><div class="rval" id="tstPeakHz" style="color:var(--accent-2);">0 Hz</div><div class="rlbl">Peak Measured Hz</div></div>
+          <div class="readout-box"><div class="rval" id="tstFwHz" style="color:#60a5fa;">125 Hz</div><div class="rlbl" id="tstFwLbl">Firmware Stick Rate (8ms)</div></div>
+        </div>
+        <div class="mouse-pad" id="mouseTestPad">
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:12px;">
+            <span>Move joystick cursor, click, or scroll inside this box</span>
+            <span class="muted" id="tstMouseDelta">dX: 0 · dY: 0 · Interval: — ms</span>
+          </div>
+          <div class="mbtn-grid">
+            <div class="mbtn-chip" id="mb-left">Left Click (BTN1)</div>
+            <div class="mbtn-chip" id="mb-right">Right Click (BTN2)</div>
+            <div class="mbtn-chip" id="mb-mid">Middle Click (BTN3)</div>
+            <div class="mbtn-chip" id="mb-wup">Scroll Up</div>
+            <div class="mbtn-chip" id="mb-wdn">Scroll Down</div>
+            <div class="mbtn-chip" id="mb-wlf">Scroll Left</div>
+            <div class="mbtn-chip" id="mb-wrt">Scroll Right</div>
+          </div>
         </div>
       </div>
     </div>
@@ -1597,7 +1715,12 @@ function applyCfgToForm() {
     document.getElementById("rngDeadzone").value = r.joy_deadzone;
     document.getElementById("valDeadzone").textContent = r.joy_deadzone;
     document.getElementById("rngThrottle").value = r.joy_throttle_ms;
-    document.getElementById("valThrottle").textContent = `${r.joy_throttle_ms} ms`;
+    const fwHz = Math.round(1000 / Math.max(1, r.joy_throttle_ms));
+    document.getElementById("valThrottle").textContent = `${r.joy_throttle_ms} ms (~${fwHz} Hz)`;
+    const fwEl = document.getElementById("liveFwHz"); if (fwEl) fwEl.textContent = `${fwHz} Hz (${r.joy_throttle_ms} ms)`;
+    const tstFwEl = document.getElementById("tstFwHz"); if (tstFwEl) tstFwEl.textContent = `${fwHz} Hz`;
+    const tstPadLbl = document.getElementById("tstFwLbl");
+    if (tstPadLbl) tstPadLbl.textContent = `Firmware Stick Rate (${r.joy_throttle_ms}ms)`;
     document.getElementById("selClickBtn").value = String(r.joy_click_btn);
     document.getElementById("chkInvX").checked = r.joy_invert_x;
     document.getElementById("chkInvY").checked = r.joy_invert_y;
@@ -1676,6 +1799,7 @@ async function syncAll() {
     if (state.syncedSides.left) await loadSideData("left");
     if (state.syncedSides.right) await loadSideData("right");
     renderKeyboards();
+    if (typeof renderTesterGrids === "function") renderTesterGrids();
     applyCfgToForm();
     if (st.right.joystick) drawJoystickCanvas(st.right.joystick.raw_x, st.right.joystick.raw_y, st.right.joystick.sw);
     if ((st.left.connected && st.left.studio_ready === false) || (st.right.connected && st.right.studio_ready === false)) {
@@ -1688,6 +1812,7 @@ async function syncAll() {
     state.syncedSides.right = false;
     setPill("bridgeBadge", "err", "API: Bridge Offline");
     renderKeyboards();
+    if (typeof renderTesterGrids === "function") renderTesterGrids();
     toast("Bridge offline — showing default most-recent Corne layout", true);
   }
 }
@@ -1712,6 +1837,11 @@ setInterval(async () => {
       document.getElementById("liveSw").textContent = j.sw ? "PRESSED (Click)" : "Released";
       drawJoystickCanvas(j.raw_x, j.raw_y, j.sw);
     }
+    const prevHwMask = testerState.hwActiveMask;
+    testerState.hwActiveMask = activeMask;
+    if (prevHwMask !== activeMask) {
+      updateTesterLayerFromHw(prevHwMask, activeMask);
+    }
   } catch {}
 }, 220);
 
@@ -1721,6 +1851,7 @@ document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
   document.querySelectorAll(".view").forEach(x => x.classList.remove("active"));
   t.classList.add("active");
   document.getElementById("tab-" + t.dataset.tab).classList.add("active");
+  if (t.dataset.tab === "tester" && typeof renderTesterGrids === "function") renderTesterGrids();
 });
 
 document.querySelectorAll(".layer-btn").forEach(b => b.onclick = () => {
@@ -1776,7 +1907,13 @@ document.getElementById("btnApplyBuilder").onclick = () => {
     const v = e.target.value;
     if (id === "rngSpeed") document.getElementById("valSpeed").textContent = `${v}%`;
     if (id === "rngDeadzone") document.getElementById("valDeadzone").textContent = v;
-    if (id === "rngThrottle") document.getElementById("valThrottle").textContent = `${v} ms`;
+    if (id === "rngThrottle") {
+      const fwHz = Math.round(1000 / Math.max(1, Number(v)));
+      document.getElementById("valThrottle").textContent = `${v} ms (~${fwHz} Hz)`;
+      const fwEl = document.getElementById("liveFwHz"); if (fwEl) fwEl.textContent = `${fwHz} Hz (${v} ms)`;
+      const tstFwEl = document.getElementById("tstFwHz"); if (tstFwEl) tstFwEl.textContent = `${fwHz} Hz`;
+      const tstPadLbl = document.getElementById("tstFwLbl"); if (tstPadLbl) tstPadLbl.textContent = `Firmware Stick Rate (${v}ms)`;
+    }
     if (id === "rngTapTerm") document.getElementById("valTapTerm").textContent = `${v} ms`;
     if (id === "rngBright") document.getElementById("valBright").textContent = `${v}%`;
     if (id === "rngScrollSpeed") document.getElementById("valScrollSpeed").textContent = `${v}%`;
@@ -2458,6 +2595,350 @@ function renderRgbPresets() {
 
 renderRgbPresets();
 initDownloadsSection();
+
+// ---------- Live USB Mouse Polling Rate + 42-Key Corne Tester ----------
+const pollStats = { stamps: [], peakHz: 0, lastDx: 0, lastDy: 0, avgMs: 0 };
+
+function recordPointerEvent(ev) {
+  const list = (typeof ev.getCoalescedEvents === "function" && ev.getCoalescedEvents().length)
+    ? ev.getCoalescedEvents()
+    : [ev];
+  const now = performance.now();
+  for (let i = 0; i < list.length; i++) {
+    const ts = list[i].timeStamp || now;
+    pollStats.stamps.push(ts);
+  }
+  const cutoff = (list[list.length - 1].timeStamp || now) - 500;
+  while (pollStats.stamps.length && pollStats.stamps[0] < cutoff) pollStats.stamps.shift();
+
+  let hz = 0;
+  if (pollStats.stamps.length >= 2) {
+    const span = pollStats.stamps[pollStats.stamps.length - 1] - pollStats.stamps[0];
+    if (span > 5) {
+      hz = Math.round(((pollStats.stamps.length - 1) * 1000) / span);
+      pollStats.avgMs = span / (pollStats.stamps.length - 1);
+      if (hz > pollStats.peakHz && hz <= 8000) pollStats.peakHz = hz;
+    }
+  }
+  pollStats.lastDx = Math.round(ev.movementX || 0);
+  pollStats.lastDy = Math.round(ev.movementY || 0);
+  updatePollRateUI(hz);
+}
+
+function updatePollRateUI(hz) {
+  const mHz = document.getElementById("liveMouseHz");
+  const mPk = document.getElementById("liveMousePeakHz");
+  const tHz = document.getElementById("tstLiveHz");
+  const tPk = document.getElementById("tstPeakHz");
+  const tDt = document.getElementById("tstMouseDelta");
+  if (mHz) mHz.textContent = hz > 0 ? `${hz} Hz (${pollStats.avgMs.toFixed(1)} ms)` : "0 Hz (Idle)";
+  if (mPk) mPk.textContent = pollStats.peakHz;
+  if (tHz) tHz.textContent = `${hz} Hz`;
+  if (tPk) tPk.textContent = `${pollStats.peakHz} Hz`;
+  if (tDt) tDt.textContent = `dX: ${pollStats.lastDx} · dY: ${pollStats.lastDy} · Interval: ${hz > 0 ? pollStats.avgMs.toFixed(1) + " ms" : "— ms"}`;
+}
+
+window.addEventListener("pointermove", recordPointerEvent, { passive: true });
+setInterval(() => {
+  if (!pollStats.stamps.length) return;
+  const now = performance.now();
+  if (now - pollStats.stamps[pollStats.stamps.length - 1] > 450) {
+    pollStats.stamps.length = 0;
+    updatePollRateUI(0);
+  }
+}, 200);
+
+const testerState = {
+  heldKeys: new Set(),       // key strings "side:row:col" currently held
+  testedKeys: new Set(),     // key strings "side:row:col" verified pressed & released
+  chatterKeys: new Set(),    // key strings that bounced < threshold ms
+  downTimeByCode: new Map(), // ev.code -> timestamp
+  upTimeByKey: new Map(),    // keyStr -> release timestamp
+  codeToSlots: new Map(),    // ev.code -> array of keyStr held down
+  chatterCount: 0,
+  peakHeld: 0,
+  hwActiveMask: 0,
+  logs: [],
+};
+
+const CHAR_TO_QMK = {
+  "!":0x021E, "@":0x021F, "#":0x0220, "$":0x0221, "%":0x0222,
+  "^":0x0223, "&":0x0224, "*":0x0225, "(":0x0226, ")":0x0227,
+  "_":0x022D, "+":0x022E, "{":0x022F, "}":0x0230, "|":0x0231,
+  ":":0x0233, "~":0x0235, "<":0x0236, ">":0x0237, "?":0x0238, "\"":0x0234,
+};
+
+function eventToBaseQmk(ev) {
+  const c = ev.code || "";
+  if (/^Key[A-Z]$/.test(c)) return 0x0004 + (c.charCodeAt(3) - 65);
+  if (/^Digit[1-9]$/.test(c)) return 0x001E + (Number(c[5]) - 1);
+  if (c === "Digit0") return 0x0027;
+  if (/^F([1-9]|1[0-2])$/.test(c)) return 0x003A + (Number(c.slice(1)) - 1);
+  const map = {
+    Enter: 0x0028, Escape: 0x0029, Backspace: 0x002A, Tab: 0x002B, Space: 0x002C,
+    Minus: 0x002D, Equal: 0x002E, BracketLeft: 0x002F, BracketRight: 0x0030,
+    Backslash: 0x0031, Semicolon: 0x0033, Quote: 0x0034, Backquote: 0x0035,
+    Comma: 0x0036, Period: 0x0037, Slash: 0x0038, CapsLock: 0x0039,
+    PrintScreen: 0x0046, Insert: 0x0049, Home: 0x004A, PageUp: 0x004B,
+    Delete: 0x004C, End: 0x004D, PageDown: 0x004E,
+    ArrowRight: 0x004F, ArrowLeft: 0x0050, ArrowDown: 0x0051, ArrowUp: 0x0052,
+    ContextMenu: 0x0065, ControlLeft: 0x00E0, ShiftLeft: 0x00E1, AltLeft: 0x00E2,
+    MetaLeft: 0x00E3, ControlRight: 0x00E4, ShiftRight: 0x00E5, AltRight: 0x00E6, MetaRight: 0x00E7,
+    AudioVolumeMute: 0x00A8, AudioVolumeUp: 0x00A9, AudioVolumeDown: 0x00AA,
+    MediaTrackNext: 0x00AB, MediaTrackPrevious: 0x00AC, MediaPlayPause: 0x00AE,
+  };
+  return map[c] || 0;
+}
+
+function effectiveLayerKeycode(side, layer, r, c) {
+  let kc = state.keymaps[side][layer][r][c] || 0;
+  if (kc === 1 && layer !== 0) kc = state.keymaps[side][0][r][c] || 0;
+  return kc;
+}
+
+function qmkMatchesEvent(kc, ev, baseKc, shiftedKc) {
+  if (!kc) return false;
+  if (shiftedKc && kc === shiftedKc) return true;
+  if (baseKc && kc === baseKc) return true;
+  // Special SYM_THUMB (tap Tab, hold L1)
+  if (kc === 0x7E40 && baseKc === 0x002B) return true;
+  // Mod-Tap 0x2000..0x3FFF (match tap OR hold mod)
+  if (kc >= 0x2000 && kc <= 0x3FFF) {
+    const tap = kc & 0xFF, mod5 = (kc >> 8) & 0x1F;
+    if (baseKc === tap) return true;
+    const modToKc = { 1: 0x00E0, 2: 0x00E1, 4: 0x00E2, 8: 0x00E3, 17: 0x00E4, 18: 0x00E5, 20: 0x00E6, 24: 0x00E7 };
+    if (baseKc && modToKc[mod5] === baseKc) return true;
+  }
+  // Layer-Tap 0x4000..0x4FFF
+  if (kc >= 0x4000 && kc <= 0x4FFF && (kc & 0xFF) === baseKc) return true;
+  // One-Shot Mod 0x52A0..0x52BF
+  if (kc >= 0x52A0 && kc <= 0x52BF) {
+    const modToKc = { 1: 0x00E0, 2: 0x00E1, 4: 0x00E2, 8: 0x00E3, 17: 0x00E4, 18: 0x00E5, 20: 0x00E6, 24: 0x00E7 };
+    const m = kc & 0x1F;
+    if (baseKc && (modToKc[m] === baseKc || modToKc[m & 0x0F] === baseKc)) return true;
+  }
+  // Mod+Key 0x0100..0x1FFF (match when base matches and modifiers are active)
+  if (kc >= 0x0100 && kc <= 0x1FFF && (kc & 0xFF) === baseKc) {
+    const m = (kc >> 8) & 0x1F;
+    if ((!(m & 1) || ev.ctrlKey) && (!(m & 2) || ev.shiftKey) && (!(m & 4) || ev.altKey) && (!(m & 8) || ev.metaKey)) return true;
+  }
+  // Generic Shift key matches either Left or Right Shift if only one is on board
+  if (baseKc === 0x00E5 && kc === 0x00E1) return false;
+  return false;
+}
+
+function getTesterLayerIdx() {
+  const sel = document.getElementById("selTesterLayer")?.value || "auto";
+  if (sel !== "auto") return Number(sel);
+  for (let l = 3; l >= 1; l--) if (testerState.hwActiveMask & (1 << l)) return l;
+  return 0;
+}
+
+function updateTesterLayerFromHw(prevMask, newMask) {
+  for (let l = 1; l <= 3; l++) {
+    const bit = 1 << l;
+    const wasOn = (prevMask & bit) !== 0;
+    const nowOn = (newMask & bit) !== 0;
+    if (wasOn === nowOn) continue;
+    for (const side of ["left", "right"]) {
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 6; c++) {
+          const kc = state.keymaps[side][0][r][c] || 0;
+          const isLayerKey = (l === 1 && kc === 0x7E40) || kc === (0x5220 | l) || kc === (0x5260 | l) || kc === (0x5280 | l) || (kc >= 0x4000 && kc <= 0x4FFF && ((kc >> 8) & 0xF) === l);
+          if (isLayerKey) {
+            const ks = `${side}:${r}:${c}`;
+            if (nowOn) testerState.heldKeys.add(ks);
+            else { testerState.heldKeys.delete(ks); testerState.testedKeys.add(ks); }
+          }
+        }
+      }
+    }
+  }
+  renderTesterGrids();
+}
+
+function renderTesterSide(side, layer) {
+  const host = document.getElementById(side === "left" ? "testerLeftGrid" : "testerRightGrid");
+  if (!host) return;
+  host.innerHTML = "";
+  const alphaCols = side === "left" ? [5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5];
+  const makeTile = (r, c, visIdx) => {
+    const kc = effectiveLayerKeycode(side, layer, r, c);
+    const info = formatKeycode(kc);
+    const ks = `${side}:${r}:${c}`;
+    const cls = testerState.heldKeys.has(ks) ? " test-held" : (testerState.chatterKeys.has(ks) ? " test-chatter" : (testerState.testedKeys.has(ks) ? " test-ok" : ""));
+    const el = document.createElement("div");
+    el.className = "keycap" + (r === 3 ? " thumb-row" : "") + cls;
+    if (r < 3) el.style.transform = `translateY(${STAGGER_PX[side][visIdx]}px)`;
+    el.innerHTML = `<span class="lbl">${info.shortLabel}</span><span class="sub">${info.name}</span>`;
+    return el;
+  };
+  for (let r = 0; r < 3; r++) alphaCols.forEach((c, vi) => host.appendChild(makeTile(r, c, vi)));
+  const hw = document.createElement("div");
+  hw.className = "hw-module";
+  if (side === "left") {
+    hw.innerHTML = `<strong>OLED</strong><span>Active L${layer}</span>`;
+    host.appendChild(hw);
+    [5, 4, 3].forEach((c, i) => host.appendChild(makeTile(3, c, 3 + i)));
+  } else {
+    [3, 4, 5].forEach((c, i) => host.appendChild(makeTile(3, c, i)));
+    hw.innerHTML = `<strong>Thumbstick</strong><span>J+K=Esc · SW</span>`;
+    host.appendChild(hw);
+  }
+}
+
+function renderTesterGrids() {
+  const layer = getTesterLayerIdx();
+  const names = ["Layer 0: BASE", "Layer 1: SYMBOLS", "Layer 2: NAV", "Layer 3: FN"];
+  const ls = document.getElementById("testerLeftStatus"); if (ls) ls.textContent = names[layer];
+  const rs = document.getElementById("testerRightStatus"); if (rs) rs.textContent = names[layer];
+  renderTesterSide("left", layer);
+  renderTesterSide("right", layer);
+
+  let testedReal = 0;
+  for (const ks of testerState.testedKeys) {
+    const [s, r, c] = ks.split(":");
+    if (!(Number(r) === 3 && Number(c) < 3)) testedReal++;
+  }
+  const st = document.getElementById("testerStats");
+  if (st) {
+    st.textContent = `${testedReal} of 42 keys tested · ${testerState.heldKeys.size} held now (peak ${testerState.peakHeld}) · ${testerState.chatterCount ? testerState.chatterCount + " chatter!" : "No chatter"}`;
+  }
+}
+
+function pushTesterLog(line) {
+  testerState.logs.unshift(line);
+  if (testerState.logs.length > 60) testerState.logs.length = 60;
+  const el = document.getElementById("testerLog");
+  if (el) el.textContent = testerState.logs.join("\n");
+}
+
+function isTesterTabActive() {
+  return document.getElementById("tab-tester")?.classList.contains("active");
+}
+
+window.addEventListener("keydown", ev => {
+  if (!isTesterTabActive()) return;
+  if (document.activeElement && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  if (document.getElementById("chkCaptureKeys")?.checked) ev.preventDefault();
+  if (ev.repeat) return;
+
+  const now = performance.now();
+  testerState.downTimeByCode.set(ev.code, now);
+  const baseKc = eventToBaseQmk(ev);
+  const shiftedKc = CHAR_TO_QMK[ev.key] || 0;
+  const layer = getTesterLayerIdx();
+  const chatterMs = Number(document.getElementById("numChatterMs")?.value || 8);
+
+  const matched = [];
+  for (const l of [layer, 0, 1, 2, 3]) {
+    for (const side of ["left", "right"]) {
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 6; c++) {
+          if (r === 3 && c < 3) continue;
+          const kc = effectiveLayerKeycode(side, l, r, c);
+          if (qmkMatchesEvent(kc, ev, baseKc, shiftedKc)) matched.push(`${side}:${r}:${c}`);
+        }
+      }
+    }
+    if (matched.length) break;
+  }
+
+  let isChatter = false;
+  for (const ks of matched) {
+    const lastUp = testerState.upTimeByKey.get(ks);
+    if (lastUp && (now - lastUp) < chatterMs) {
+      isChatter = true;
+      testerState.chatterKeys.add(ks);
+      testerState.chatterCount++;
+    }
+    testerState.heldKeys.add(ks);
+  }
+  testerState.codeToSlots.set(ev.code, matched);
+  if (testerState.heldKeys.size > testerState.peakHeld) testerState.peakHeld = testerState.heldKeys.size;
+
+  const qmkLbl = formatKeycode(shiftedKc || baseKc).name;
+  document.getElementById("detEventKey").textContent = ev.key === " " ? "Space" : ev.key;
+  document.getElementById("detCodeQmk").textContent = `${ev.code} (${qmkLbl})`;
+  document.getElementById("detKeyCode").textContent = `${ev.keyCode || 0}${isChatter ? " · CHATTER!" : " · DOWN"}`;
+  pushTesterLog(`KEY-DOWN - QMK: ${qmkLbl.padEnd(10)} Event: ${String(ev.key).padEnd(9)} Code: ${ev.code.padEnd(12)} KeyCode: ${ev.keyCode}${isChatter ? "  [CHATTER!]" : ""}`);
+  renderTesterGrids();
+});
+
+window.addEventListener("keyup", ev => {
+  if (!isTesterTabActive()) return;
+  if (document.activeElement && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  const now = performance.now();
+  const downAt = testerState.downTimeByCode.get(ev.code);
+  const heldMs = downAt ? (now - downAt).toFixed(2) : "0.00";
+  const matched = testerState.codeToSlots.get(ev.code) || [];
+  for (const ks of matched) {
+    testerState.heldKeys.delete(ks);
+    testerState.testedKeys.add(ks);
+    testerState.upTimeByKey.set(ks, now);
+  }
+  const baseKc = eventToBaseQmk(ev);
+  const qmkLbl = formatKeycode(CHAR_TO_QMK[ev.key] || baseKc).name;
+  document.getElementById("detKeyCode").textContent = `${ev.keyCode || 0} in ${heldMs} ms`;
+  pushTesterLog(`KEY-UP   - QMK: ${qmkLbl.padEnd(10)} Event: ${String(ev.key).padEnd(9)} Code: ${ev.code.padEnd(12)} in ${heldMs}ms`);
+  renderTesterGrids();
+});
+
+// Mouse Click & Scroll Tester Pad
+const mousePad = document.getElementById("mouseTestPad");
+if (mousePad) {
+  const btnIdMap = { 0: "mb-left", 1: "mb-mid", 2: "mb-right" };
+  mousePad.addEventListener("contextmenu", e => e.preventDefault());
+  mousePad.addEventListener("mousedown", e => {
+    const id = btnIdMap[e.button];
+    if (id) {
+      const el = document.getElementById(id);
+      el.classList.add("held", "ok");
+      pushTesterLog(`MOUSE-DOWN - Button ${e.button === 0 ? "LEFT (BTN1)" : e.button === 2 ? "RIGHT (BTN2)" : "MIDDLE (BTN3)"}`);
+    }
+  });
+  window.addEventListener("mouseup", e => {
+    const id = btnIdMap[e.button];
+    if (id) document.getElementById(id)?.classList.remove("held");
+  });
+  mousePad.addEventListener("wheel", e => {
+    e.preventDefault();
+    const mark = id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add("held", "ok");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("held"), 180);
+    };
+    if (e.deltaY < 0) { mark("mb-wup"); pushTesterLog(`WHEEL - Scroll UP (${Math.round(e.deltaY)})`); }
+    if (e.deltaY > 0) { mark("mb-wdn"); pushTesterLog(`WHEEL - Scroll DOWN (${Math.round(e.deltaY)})`); }
+    if (e.deltaX < 0) { mark("mb-wlf"); pushTesterLog(`WHEEL - Scroll LEFT (${Math.round(e.deltaX)})`); }
+    if (e.deltaX > 0) { mark("mb-wrt"); pushTesterLog(`WHEEL - Scroll RIGHT (${Math.round(e.deltaX)})`); }
+  }, { passive: false });
+}
+
+document.getElementById("selTesterLayer")?.addEventListener("change", renderTesterGrids);
+document.getElementById("btnResetTester").onclick = () => {
+  testerState.heldKeys.clear();
+  testerState.testedKeys.clear();
+  testerState.chatterKeys.clear();
+  testerState.downTimeByCode.clear();
+  testerState.upTimeByKey.clear();
+  testerState.codeToSlots.clear();
+  testerState.chatterCount = 0;
+  testerState.peakHeld = 0;
+  testerState.logs = [];
+  pollStats.peakHz = 0;
+  updatePollRateUI(0);
+  document.getElementById("detEventKey").textContent = "—";
+  document.getElementById("detCodeQmk").textContent = "—";
+  document.getElementById("detKeyCode").textContent = "—";
+  document.getElementById("testerLog").textContent = "Tester reset — press keys or use joystick/mouse to verify...";
+  document.querySelectorAll(".mbtn-chip").forEach(el => el.classList.remove("held", "ok"));
+  renderTesterGrids();
+};
+
+renderTesterGrids();
 syncAll();
 </script>
 </body>
