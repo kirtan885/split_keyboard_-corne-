@@ -6,8 +6,13 @@ This package includes a UF2 keyboard firmware and an Android app. Both are neede
 2. Connect only the left Pico to the computer while holding BOOT. Copy left-queue-test.uf2 to RPI-RP2. The drive will disappear when it restarts. This replaces the currently installed firmware. To undo, flash your earlier UF2 in the same way.
 3. Connect the Pico to the phone with a data-capable USB-C cable or OTG adapter. Open the Kirtan app, enable notification access and grant keyboard USB permission. Play Spotify.
 4. Enter music mode: hold the symbols thumb key, tap Tab once and Alt twice, then release the thumb. Press G to open queue, T to move up, B to move down, G to play the selected song, or Tab to return to the current song screen. G after a selection returns to the player.
-5. If the display says Queue not available, Android's Spotify session did not provide both a queue and direct queue selection. This depends on Spotify and cannot be guaranteed by the firmware. Short names appear on the 128x64 OLED. Queue commands may take a second or more.
+5. Layers & interactive OLED (standalone USB left half matching Reddit Corne map):
+   - BASE / SYMBOLS: hold inner-left thumb (SYM_THUMB) for Symbols (tap for Tab); middle thumb taps Enter / holds Windows key (LGUI); top-left key taps Tab / holds NAV; bottom-left HUD shows live layer, active modifiers (C S A G), Caps Lock, last key pressed, WPM speed, and WPM bar.
+   - NAV (hold top-left Tab): Home, End, Virtual Desktop Prev/Next (Ctrl+Win+Left/Right), Page Up/Down, and thumb Esc/Ctrl + Enter. OLED shows a live interactive NAV key grid.
+   - FN (hold SYM_THUMB + Ctrl thumb on left, or hold fn on right): F1-F5, F11, Play/Pause, Prev, Next, Caps Lock, and Bootloader Reset (bottom-left Shift key). OLED shows a live interactive FN key grid.
+   - Cross-half USB layer sync: flash Kirtan-Right-Corne\kirtan_rightcorne_default.uf2 on the right board and run Kirtan-Right-Corne\START-SPLIT-SYNC.bat so Layer 1, Layer 2, and FN sync live between both USB halves with no wire between them.
+6. If the display says Queue not available, Android's Spotify session did not provide both a queue and direct queue selection. This depends on Spotify and cannot be guaranteed by the firmware. Short names appear on the 128x64 OLED. Queue commands may take a second or more.
 
-Status: compiled and APK signature verified; neither has been tested with a physical phone or keyboard. Queue access and selection need real-device verification. For safety do not flash two boards at once. Use the separate QMK source in keyboards/ to customize; Android sources are in android-source/. This version supports Android queue operations, not the Windows Spotify bridge.
+Notes: left-queue-test.uf2 also includes DEBOUNCE 15, TAP_CODE_DELAY 15, and matrix_is_on() guards for Spotify-mode volume hold/release plus deferred Raw HID layer sync. Keep a backup of your previous UF2 if needed. Use the separate QMK source in keyboards/ to customize; Android sources are in android-source/.
 
 Privacy: Android notification access can expose notifications. The app reads Spotify media-session metadata and requests no internet permission.

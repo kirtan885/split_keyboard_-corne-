@@ -1,0 +1,9 @@
+# Logs & Python bytecode
+*.log
+__pycache__/
+*.py[cod]
+*.pyc
+
+# Local scratch / backup zips or OS junk
+Thumbs.db
+desktop.ini
