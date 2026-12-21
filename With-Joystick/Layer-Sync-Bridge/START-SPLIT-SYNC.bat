@@ -20,7 +20,8 @@ powershell -NoProfile -Command "$s=New-Object -ComObject WScript.Shell; $p=Join-
 if errorlevel 1 goto :error
 
 start "" "%PYTHONW%" "%CD%\split_sync_bridge.py"
-echo Done! Split sync is running in the background and set to auto-start on Windows sign-in.
+echo Done! Split sync & Keyboard Studio API are running at http://127.0.0.1:8765/
+echo Open Keyboard-Studio.html or http://127.0.0.1:8765/ to edit keys, cursor speed, and RGB live.
 pause
 exit /b 0
 

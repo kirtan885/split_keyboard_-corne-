@@ -10,10 +10,11 @@ The non-joystick and joystick-mouse firmwares are kept completely separate:
   - `Without-Joystick/Left-Keyboard/` — `kirtan/leftqueue` (`0xFEED:0x4B36`), `left-queue-test.uf2`
   - `Without-Joystick/Right-Keyboard/` — `kirtan/rightcorne` (`0xFEED:0x4B38`), `kirtan_rightcorne_default.uf2` (pure keyboard only, no ADC/mouse driver) and `kirtan_rightcorne_test.uf2`
   - `Without-Joystick/Layer-Sync-Bridge/` — `split_sync_bridge.py` + `START-SPLIT-SYNC.bat`
-- **[With-Joystick/](With-Joystick)** *(tagged `v2.0-both-keyboards-joystick`)*
-  - `With-Joystick/Left-Keyboard/` — `kirtan/leftqueue` (`0xFEED:0x4B36`), `left-queue-test.uf2`
-  - `With-Joystick/Right-Keyboard/` — `kirtan/rightcorne` (`0xFEED:0x4B38`), `kirtan_rightcorne_default.uf2` (keyboard + analog thumbstick **mouse cursor & left click**) and `kirtan_rightcorne_test.uf2`
-  - `With-Joystick/Layer-Sync-Bridge/` — `split_sync_bridge.py` + `START-SPLIT-SYNC.bat`
+- **[With-Joystick/](With-Joystick)** *(tagged `v2.0-both-keyboards-joystick`, live Studio edition)*
+  - `With-Joystick/Keyboard-Studio.html` — self-contained browser UI to remap all 4 layers on both halves, tune joystick cursor speed/deadzone/calibration, toggle RGB/OLED/combo/tapping term, and run REST API calls without reflashing firmware
+  - `With-Joystick/Left-Keyboard/` — `kirtan/leftqueue` (`0xFEED:0x4B36`), `left-queue-test.uf2` (with dynamic EEPROM keymaps + Studio RPC)
+  - `With-Joystick/Right-Keyboard/` — `kirtan/rightcorne` (`0xFEED:0x4B38`), `kirtan_rightcorne_default.uf2` (keyboard + analog thumbstick **mouse cursor & left click** + dynamic EEPROM keymaps + Studio RPC) and `kirtan_rightcorne_test.uf2`
+  - `With-Joystick/Layer-Sync-Bridge/` — `split_sync_bridge.py` (USB Raw HID layer sync + `http://127.0.0.1:8765` REST API) + `START-SPLIT-SYNC.bat`
 
 ## Hardware Pinout (`COL2ROW`, `RP2040_FLASH_GENERIC_03H`)
 

@@ -1,0 +1,1142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kirtan Split Corne Studio</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #1c222b;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #3b82f6;
+    --accent-2: #22d3ee;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --err: #ef4444;
+    --key: #21262d;
+    --key-hover: #2d3440;
+    --key-selected: #1d4ed8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.45;
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .pill.ok { color: #d1fae5; border-color: #166534; background: #052e16; }
+  .pill.ok .dot { background: var(--ok); }
+  .pill.warn { color: #fef3c7; border-color: #92400e; background: #451a03; }
+  .pill.warn .dot { background: var(--warn); }
+  .pill.err { color: #fee2e2; border-color: #7f1d1d; background: #450a0a; }
+  .pill.err .dot { background: var(--err); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, select, input[type="text"], input[type="number"] {
+    font: inherit;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+  button {
+    cursor: pointer;
+    font-weight: 600;
+    transition: background .12s, border-color .12s;
+  }
+  button:hover { background: var(--key-hover); border-color: #4b5563; }
+  button.primary { background: var(--accent); border-color: #2563eb; color: #fff; }
+  button.primary:hover { background: #2563eb; }
+  button.danger { background: #7f1d1d; border-color: #991b1b; color: #fecaca; }
+  button.danger:hover { background: #991b1b; }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    padding: 12px 20px 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    flex-wrap: wrap;
+  }
+  .tab {
+    padding: 10px 16px;
+    border-radius: 10px 10px 0 0;
+    border: 1px solid transparent;
+    border-bottom: none;
+    background: transparent;
+    color: var(--muted);
+  }
+  .tab.active {
+    background: var(--bg);
+    color: var(--text);
+    border-color: var(--border);
+  }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 18px 20px 40px; }
+  .view { display: none; }
+  .view.active { display: block; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .card h2 { margin: 0 0 12px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+  .layer-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .layer-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .layer-btn {
+    padding: 7px 14px;
+    border-radius: 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .layer-btn.active {
+    background: var(--accent);
+    border-color: #60a5fa;
+    color: #fff;
+  }
+  .layer-btn .live-tag {
+    margin-left: 6px;
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #16a34a;
+    color: #fff;
+    display: none;
+  }
+  .layer-btn.hw-live .live-tag { display: inline-block; }
+  .split-board {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+  .half-box {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .half-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .half-head strong { color: var(--text); font-size: 14px; }
+  .corne-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(52px, 1fr));
+    gap: 7px;
+  }
+  .keycap {
+    min-height: 52px;
+    padding: 4px;
+    border-radius: 8px;
+    background: var(--key);
+    border: 1px solid #3b424c;
+    box-shadow: 0 2px 0 #090c10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    cursor: pointer;
+    user-select: none;
+    transition: transform .08s, border-color .12s, background .12s;
+  }
+  .keycap:hover { background: var(--key-hover); border-color: #6b7280; }
+  .keycap.selected {
+    background: var(--key-selected);
+    border-color: var(--accent-2);
+    box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.35);
+  }
+  .keycap.trns { opacity: 0.58; border-style: dashed; }
+  .keycap .lbl { font-size: 12px; font-weight: 700; word-break: break-word; line-height: 1.15; }
+  .keycap .sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .keycap.selected .sub { color: #dbeafe; }
+  .spacer { min-height: 52px; }
+  .picker-cats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .cat-btn.active { background: var(--accent); border-color: #60a5fa; color: #fff; }
+  .picker-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    max-height: 230px;
+    overflow-y: auto;
+    padding: 4px 0;
+  }
+  .kc-chip {
+    min-width: 62px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .kc-chip:hover { border-color: var(--accent-2); background: #263142; }
+  .builder-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .field { margin-bottom: 14px; }
+  .field label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 6px;
+    color: var(--text);
+  }
+  .field label span.val { color: var(--accent-2); font-weight: 700; font-family: monospace; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .check-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; }
+  .rgb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .rgb-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  .rgb-item input[type="color"] { width: 38px; height: 28px; border: none; background: none; cursor: pointer; }
+  .joy-box {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: center;
+  }
+  canvas#joyCanvas {
+    background: #0b0f14;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  pre {
+    background: #0b0f14;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    overflow-x: auto;
+    font-size: 12px;
+    color: #c9d1d9;
+    margin: 8px 0 0;
+  }
+  .toast {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    padding: 10px 14px;
+    border-radius: 9px;
+    background: #1e293b;
+    border: 1px solid var(--accent-2);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity .18s, transform .18s;
+    pointer-events: none;
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .muted { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <h1>Kirtan Split Corne Studio</h1>
+    <div class="badges">
+      <span id="bridgeBadge" class="pill"><span class="dot"></span>API: Checking...</span>
+      <span id="leftBadge" class="pill"><span class="dot"></span>Left 0x4B36: Offline</span>
+      <span id="rightBadge" class="pill"><span class="dot"></span>Right 0x4B38: Offline</span>
+    </div>
+  </div>
+  <div class="controls">
+    <button id="btnRefresh" class="primary">Sync From Keyboard</button>
+    <button id="btnWebHid">Connect USB Direct (WebHID)</button>
+    <button id="btnExport">Export JSON</button>
+    <button id="btnImportTrigger">Import JSON</button>
+    <input id="fileImport" type="file" accept=".json" hidden>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" data-tab="keymap">Keymap (4 Layers)</button>
+  <button class="tab" data-tab="mouse">Joystick Mouse</button>
+  <button class="tab" data-tab="tuning">RGB, Timing & OLED</button>
+  <button class="tab" data-tab="api">REST API & Reset</button>
+</div>
+
+<div class="wrap">
+  <!-- KEYMAP TAB -->
+  <div id="tab-keymap" class="view active">
+    <div class="card">
+      <div class="layer-bar">
+        <div class="layer-pills" id="layerPills">
+          <button class="layer-btn active" data-layer="0">Layer 0: BASE <span class="live-tag">ACTIVE</span></button>
+          <button class="layer-btn" data-layer="1">Layer 1: SYMBOLS <span class="live-tag">ACTIVE</span></button>
+          <button class="layer-btn" data-layer="2">Layer 2: NAV <span class="live-tag">ACTIVE</span></button>
+          <button class="layer-btn" data-layer="3">Layer 3: FN <span class="live-tag">ACTIVE</span></button>
+        </div>
+        <div class="muted" id="selectedInfo">Click any key below to remap it permanently in RP2040 EEPROM (no reflash needed).</div>
+      </div>
+
+      <div class="split-board">
+        <div class="half-box">
+          <div class="half-head">
+            <strong>Left Half (kirtan/leftqueue · 0x4B36)</strong>
+            <span id="leftDim">4×6 + OLED</span>
+          </div>
+          <div id="leftGrid" class="corne-grid"></div>
+        </div>
+        <div class="half-box">
+          <div class="half-head">
+            <strong>Right Half (kirtan/rightcorne · 0x4B38)</strong>
+            <span id="rightDim">4×6 + Joystick Mouse</span>
+          </div>
+          <div id="rightGrid" class="corne-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>Keycode Picker <span id="pickerTarget" class="muted"></span></span>
+        <input id="kcSearch" type="text" placeholder="Search keycode (e.g. SPC, ENT, F12, LGUI...)">
+      </h2>
+      <div class="picker-cats" id="pickerCats"></div>
+      <div class="picker-grid" id="pickerGrid"></div>
+
+      <div class="builder-row">
+        <strong>Tap-Hold / Combo / Raw Builder:</strong>
+        <select id="bldType">
+          <option value="LT">LT(Layer, Tap Key)</option>
+          <option value="MT">Mod-Tap (Hold Mod, Tap Key)</option>
+          <option value="MOD">Mod + Key (Shortcut)</option>
+          <option value="HEX">Raw QMK Hex (0x....)</option>
+        </select>
+        <select id="bldParam">
+          <option value="0">Layer 0 / LCtrl</option>
+          <option value="1">Layer 1 / LShift</option>
+          <option value="2">Layer 2 / LAlt</option>
+          <option value="3">Layer 3 / LWin (GUI)</option>
+        </select>
+        <input id="bldTapKey" type="text" value="KC_SPC" style="width:130px" title="Basic key name or hex (e.g. KC_TAB, KC_SPC, KC_S, 0x002C)">
+        <button id="btnApplyBuilder" class="primary">Assign to Selected Key</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOUSE TAB -->
+  <div id="tab-mouse" class="view">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Joystick Mouse Controls (Right Half · 0x4B38)</h2>
+        <div class="field">
+          <label>Cursor Speed Multiplier <span class="val" id="valSpeed">100%</span></label>
+          <input id="rngSpeed" type="range" min="10" max="400" step="5" value="100">
+          <div class="muted">Scales only the keyboard joystick in firmware EEPROM — does not change your laptop trackpad or external mouse.</div>
+        </div>
+        <div class="field">
+          <label>Acceleration Curve</label>
+          <select id="selCurve" style="width:100%">
+            <option value="0">Balanced (default smooth quadratic)</option>
+            <option value="1">Precision (gentle low/mid tilt)</option>
+            <option value="2">Fast (snappy cursor sweeps)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Center Deadzone (ADC counts) <span class="val" id="valDeadzone">14</span></label>
+          <input id="rngDeadzone" type="range" min="2" max="60" step="1" value="14">
+        </div>
+        <div class="field">
+          <label>Polling Interval (ms) <span class="val" id="valThrottle">8 ms</span></label>
+          <input id="rngThrottle" type="range" min="2" max="25" step="1" value="8">
+        </div>
+        <div class="field">
+          <label>Stick Press (SW / GP28) Action</label>
+          <select id="selClickBtn" style="width:100%">
+            <option value="0">Left Click (BTN1)</option>
+            <option value="1">Right Click (BTN2)</option>
+            <option value="2">Middle Click (BTN3)</option>
+            <option value="3">Disabled</option>
+          </select>
+        </div>
+        <div class="check-row"><input id="chkInvX" type="checkbox" checked><label for="chkInvX">Invert X Axis (VRX 1018..5 -> +X right)</label></div>
+        <div class="check-row"><input id="chkInvY" type="checkbox"><label for="chkInvY">Invert Y Axis</label></div>
+        <div style="display:flex; gap:10px; margin-top:12px;">
+          <button id="btnApplyMouse" class="primary">Save Mouse Settings</button>
+          <button id="btnCalibrate">Calibrate Rest Center</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Live Analog Joystick Monitor</h2>
+        <div class="joy-box">
+          <canvas id="joyCanvas" width="240" height="240"></canvas>
+          <div>
+            <p><strong>VRX (GP26):</strong> <span id="liveX">512</span> (center <span id="cfgCenterX">512</span>)</p>
+            <p><strong>VRY (GP27):</strong> <span id="liveY">502</span> (center <span id="cfgCenterY">502</span>)</p>
+            <p><strong>SW Click (GP28):</strong> <span id="liveSw">Released</span></p>
+            <button id="btnPollLive">Toggle Live Monitor (ON)</button>
+            <p class="muted" style="margin-top:10px;">Release thumbstick completely before clicking <strong>Calibrate Rest Center</strong>.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TUNING TAB -->
+  <div id="tab-tuning" class="view">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Timing, Sync & Board Features</h2>
+        <div class="field">
+          <label>Tapping Term (LT / Mod-Tap hold ms) <span class="val" id="valTapTerm">200 ms</span></label>
+          <input id="rngTapTerm" type="range" min="80" max="400" step="10" value="200">
+        </div>
+        <div class="check-row"><input id="chkSync" type="checkbox" checked><label for="chkSync">Sync Layers Between Left & Right Halves</label></div>
+        <div class="check-row"><input id="chkCombo" type="checkbox" checked><label for="chkCombo">Enable J + K = Esc Combo (Right Half)</label></div>
+        <div class="check-row"><input id="chkOled" type="checkbox" checked><label for="chkOled">Enable 128×64 OLED Display (Left Half)</label></div>
+        <button id="btnApplyTuning" class="primary" style="margin-top:10px;">Save Timing & Feature Settings</button>
+      </div>
+
+      <div class="card">
+        <h2>Right RGB Status LED (GP23)</h2>
+        <div class="check-row"><input id="chkRgb" type="checkbox" checked><label for="chkRgb">Enable GP23 RGB LED</label></div>
+        <div class="field">
+          <label>Brightness <span class="val" id="valBright">12%</span></label>
+          <input id="rngBright" type="range" min="0" max="100" step="1" value="12">
+        </div>
+        <div class="rgb-grid">
+          <div class="rgb-item"><span>Layer 0 (BASE)</span><input id="col0" type="color" value="#0000c8"></div>
+          <div class="rgb-item"><span>Layer 1 (SYMB)</span><input id="col1" type="color" value="#00c8c8"></div>
+          <div class="rgb-item"><span>Layer 2 (NAV)</span><input id="col2" type="color" value="#c88c00"></div>
+          <div class="rgb-item"><span>Layer 3 (FN)</span><input id="col3" type="color" value="#c800c8"></div>
+          <div class="rgb-item"><span>Key / Click</span><input id="col4" type="color" value="#00dc00"></div>
+        </div>
+        <button id="btnApplyRgb" class="primary" style="margin-top:14px;">Save RGB Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- API TAB -->
+  <div id="tab-api" class="view">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Local HTTP JSON REST API (127.0.0.1:8765)</h2>
+        <div class="field">
+          <label>Method & Endpoint</label>
+          <div style="display:flex; gap:8px;">
+            <select id="apiMethod">
+              <option>GET</option>
+              <option>POST</option>
+            </select>
+            <input id="apiPath" type="text" value="/api/status" style="flex:1">
+            <button id="btnRunApi" class="primary">Send</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Quick Presets</label>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            <button class="api-preset" data-m="GET" data-p="/api/status" data-b="">GET /api/status</button>
+            <button class="api-preset" data-m="GET" data-p="/api/config" data-b="">GET /api/config</button>
+            <button class="api-preset" data-m="POST" data-p="/api/config/right" data-b='{"mouse_speed_pct": 140}'>Set Speed 140%</button>
+            <button class="api-preset" data-m="POST" data-p="/api/mouse/calibrate" data-b="{}">Calibrate Stick</button>
+            <button class="api-preset" data-m="GET" data-p="/api/keymap/right/0" data-b="">Get Right Base Layer</button>
+            <button class="api-preset" data-m="GET" data-p="/api/export" data-b="">Export All JSON</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>JSON Request Body (for POST)</label>
+          <textarea id="apiBody" rows="4" style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px; font-family:monospace;"></textarea>
+        </div>
+        <pre id="apiResp">{ "hint": "Click Send to test the live API." }</pre>
+      </div>
+
+      <div class="card">
+        <h2>API Reference & Factory Reset</h2>
+        <pre>GET  /api/status
+GET  /api/config[/left|right]
+POST /api/config[/left|right]      {"mouse_speed_pct": 120, "tapping_term": 180}
+GET  /api/keymap/{left|right}/{layer}
+POST /api/keymap/{left|right}/{layer}/{row}/{col}   {"keycode": "0x002C"}
+POST /api/mouse/calibrate
+GET  /api/export
+POST /api/import
+POST /api/reset/{left|right|both}</pre>
+        <p class="muted" style="margin-top:12px;">Example curl command:</p>
+        <pre>curl -X POST http://127.0.0.1:8765/api/config/right -H "Content-Type: application/json" -d "{\"mouse_speed_pct\": 150}"</pre>
+        <div style="display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;">
+          <button id="btnResetLeft" class="danger">Reset Left EEPROM</button>
+          <button id="btnResetRight" class="danger">Reset Right EEPROM</button>
+          <button id="btnResetBoth" class="danger">Reset Both Halves</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const API_BASE = "http://127.0.0.1:8765";
+const STUDIO_REQ = 0xAA, STUDIO_RSP = 0xAB;
+const CMD = { INFO: 1, GET_LAYER: 2, SET_KEY: 3, GET_CFG: 4, SET_CFG: 5, CAL: 6, RESET: 7 };
+
+// QMK 0.35.2 exact 16-bit keycode tables
+const KEYCODES = {
+  "Letters & Numbers": [
+    ...Array.from({length: 26}, (_, i) => [0x0004 + i, "KC_" + String.fromCharCode(65 + i), String.fromCharCode(65 + i)]),
+    ...[1,2,3,4,5,6,7,8,9].map((n, i) => [0x001E + i, "KC_" + n, String(n)]),
+    [0x0027, "KC_0", "0"]
+  ],
+  "Editing & Whitespace": [
+    [0x002C, "KC_SPC", "Space"], [0x002A, "KC_BSPC", "Bksp"], [0x0028, "KC_ENT", "Enter"],
+    [0x002B, "KC_TAB", "Tab"], [0x0029, "KC_ESC", "Esc"], [0x004C, "KC_DEL", "Del"],
+    [0x0049, "KC_INS", "Ins"], [0x0039, "KC_CAPS", "Caps"], [0x0065, "KC_APP", "Menu"],
+    [0x0046, "KC_PSCR", "PrtSc"], [0x0001, "KC_TRNS", "▽ Trns"], [0x0000, "KC_NO", "✕ None"]
+  ],
+  "Symbols": [
+    [0x002D, "KC_MINS", "- _"], [0x002E, "KC_EQL", "= +"], [0x002F, "KC_LBRC", "[ {"],
+    [0x0030, "KC_RBRC", "] }"], [0x0031, "KC_BSLS", "\\ |"], [0x0033, "KC_SCLN", "; :"],
+    [0x0034, "KC_QUOT", "' \""], [0x0035, "KC_GRV", "` ~"], [0x0036, "KC_COMM", ", <"],
+    [0x0037, "KC_DOT", ". >"], [0x0038, "KC_SLSH", "/ ?"],
+    [0x021E, "KC_EXLM", "!"], [0x021F, "KC_AT", "@"], [0x0220, "KC_HASH", "#"],
+    [0x0221, "KC_DLR", "$"], [0x0222, "KC_PERC", "%"], [0x0223, "KC_CIRC", "^"],
+    [0x0224, "KC_AMPR", "&"], [0x0225, "KC_ASTR", "*"], [0x0226, "KC_LPRN", "("],
+    [0x0227, "KC_RPRN", ")"], [0x022D, "KC_UNDS", "_"], [0x022E, "KC_PLUS", "+"],
+    [0x022F, "KC_LCBR", "{"], [0x0230, "KC_RCBR", "}"], [0x0231, "KC_PIPE", "|"],
+    [0x0233, "KC_COLN", ":"], [0x0235, "KC_TILD", "~"], [0x0236, "KC_LABK", "<"], [0x0237, "KC_RABK", ">"]
+  ],
+  "Navigation & F-Keys": [
+    [0x0050, "KC_LEFT", "← Left"], [0x0051, "KC_DOWN", "↓ Down"], [0x0052, "KC_UP", "↑ Up"], [0x004F, "KC_RGHT", "→ Right"],
+    [0x004A, "KC_HOME", "Home"], [0x004D, "KC_END", "End"], [0x004B, "KC_PGUP", "PgUp"], [0x004E, "KC_PGDN", "PgDn"],
+    ...Array.from({length: 12}, (_, i) => [0x003A + i, "KC_F" + (i + 1), "F" + (i + 1)])
+  ],
+  "Modifiers & Media": [
+    [0x00E0, "KC_LCTL", "LCtrl"], [0x00E1, "KC_LSFT", "LShift"], [0x00E2, "KC_LALT", "LAlt"], [0x00E3, "KC_LGUI", "LWin"],
+    [0x00E4, "KC_RCTL", "RCtrl"], [0x00E5, "KC_RSFT", "RShift"], [0x00E6, "KC_RALT", "RAlt"], [0x00E7, "KC_RGUI", "RWin"],
+    [0x00A8, "KC_MUTE", "Mute"], [0x00A9, "KC_VOLU", "Vol+"], [0x00AA, "KC_VOLD", "Vol-"],
+    [0x00AE, "KC_MPLY", "Play/Pause"], [0x00AB, "KC_MNXT", "Next"], [0x00AC, "KC_MPRV", "Prev"],
+    [0x0950, "LCTL(LGUI(KC_LEFT))", "Desk ←"], [0x094F, "LCTL(LGUI(KC_RGHT))", "Desk →"],
+    [0x0846, "LGUI(KC_PSCR)", "m0 Full"], [0x0A16, "LGUI(LSFT(KC_S))", "m1 Snip"]
+  ],
+  "Layers & Special": [
+    [0x5221, "MO(1)", "Hold L1"], [0x5222, "MO(2)", "Hold L2"], [0x5223, "MO(3)", "Hold FN"],
+    [0x5261, "TG(1)", "Toggle L1"], [0x5262, "TG(2)", "Toggle L2"], [0x5263, "TG(3)", "Toggle FN"],
+    [0x5281, "OSL(1)", "1Shot L1"], [0x5283, "OSL(3)", "1Shot FN"], [0x52B2, "OSM(RSFT)", "1Shot Sft"],
+    [0x422B, "LT(2,TAB)", "Hold L2/Tab"], [0x422C, "LT(2,SPC)", "Hold L2/Spc"], [0x412A, "LT(1,BSPC)", "Hold L1/Bsp"],
+    [0x2828, "LGUI_T(ENT)", "Win/Ent"], [0x2129, "LCTL_T(ESC)", "Ctrl/Esc"],
+    [0x7E40, "SYM_THUMB", "Left SYM/Tab"], [0x7C00, "QK_BOOT", "Bootloader"]
+  ]
+};
+
+const CODE_TO_INFO = new Map();
+const NAME_TO_CODE = new Map();
+for (const list of Object.values(KEYCODES)) {
+  for (const [code, name, shortLabel] of list) {
+    CODE_TO_INFO.set(code, { name, shortLabel });
+    NAME_TO_CODE.set(name.toUpperCase(), code);
+  }
+}
+
+function formatKeycode(kc) {
+  if (CODE_TO_INFO.has(kc)) return CODE_TO_INFO.get(kc);
+  if (kc >= 0x4000 && kc <= 0x4FFF) {
+    const l = (kc >> 8) & 0xF, tap = kc & 0xFF;
+    const t = CODE_TO_INFO.get(tap)?.shortLabel || ("0x" + tap.toString(16));
+    return { name: `LT(${l},${t})`, shortLabel: `L${l} / ${t}` };
+  }
+  if (kc >= 0x2000 && kc <= 0x3FFF) {
+    const m = (kc >> 8) & 0x1F, tap = kc & 0xFF;
+    const modNames = { 1:"LCtl", 2:"LSft", 4:"LAlt", 8:"LWin", 17:"RCtl", 18:"RSft" };
+    const t = CODE_TO_INFO.get(tap)?.shortLabel || ("0x" + tap.toString(16));
+    return { name: `MT(${modNames[m]||m},${t})`, shortLabel: `${modNames[m]||"M"}/${t}` };
+  }
+  if (kc >= 0x5220 && kc <= 0x523F) return { name: `MO(${kc & 0x1F})`, shortLabel: `Hold L${kc & 0x1F}` };
+  return { name: "0x" + kc.toString(16).padStart(4, "0").toUpperCase(), shortLabel: "0x" + kc.toString(16).toUpperCase() };
+}
+
+const state = {
+  mode: "http", // "http" or "webhid"
+  webhid: { left: null, right: null, seq: 1, pending: new Map() },
+  activeLayer: 0,
+  selected: { side: "right", row: 3, col: 3 },
+  keymaps: {
+    left: Array.from({length: 4}, () => Array.from({length: 4}, () => Array(6).fill(0))),
+    right: Array.from({length: 4}, () => Array.from({length: 4}, () => Array(6).fill(0))),
+  },
+  configs: { left: null, right: null },
+  pollLive: true,
+};
+
+function toast(msg, isErr = false) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.borderColor = isErr ? "#ef4444" : "#22d3ee";
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+// ---------- Direct WebHID fallback ----------
+async function webhidRpc(side, cmd, payload = []) {
+  const dev = state.webhid[side];
+  if (!dev || !dev.opened) throw new Error(`${side} WebHID device not open`);
+  const seq = state.webhid.seq = (state.webhid.seq % 250) + 1;
+  const pkt = new Uint8Array(32);
+  pkt[0] = STUDIO_REQ; pkt[1] = cmd; pkt[2] = seq;
+  for (let i = 0; i < payload.length; i++) pkt[3 + i] = payload[i];
+  return new Promise(async (resolve, reject) => {
+    const key = `${side}:${cmd}:${seq}`;
+    const timer = setTimeout(() => { state.webhid.pending.delete(key); reject(new Error("WebHID timeout")); }, 700);
+    state.webhid.pending.set(key, data => { clearTimeout(timer); resolve(data); });
+    try { await dev.sendReport(0, pkt); } catch (e) { clearTimeout(timer); state.webhid.pending.delete(key); reject(e); }
+  });
+}
+
+function attachWebHidListener(side, dev) {
+  dev.addEventListener("inputreport", ev => {
+    const d = new Uint8Array(ev.data.buffer);
+    if (d[0] === STUDIO_RSP) {
+      const key = `${side}:${d[1]}:${d[2]}`;
+      const cb = state.webhid.pending.get(key);
+      if (cb) { state.webhid.pending.delete(key); cb(d); }
+    }
+  });
+}
+
+function packCfgClient(c) {
+  const buf = new Uint8Array(28);
+  const dv = new DataView(buf.buffer);
+  dv.setUint16(0, c.tapping_term ?? 200, true);
+  dv.setUint16(2, c.mouse_speed_pct ?? 100, true);
+  dv.setUint16(4, c.joy_x_center ?? 512, true);
+  dv.setUint16(6, c.joy_y_center ?? 502, true);
+  let flags = 0;
+  if (c.sync_enabled) flags |= 1;
+  if (c.combo_enabled) flags |= 2;
+  if (c.joy_invert_x) flags |= 4;
+  if (c.joy_invert_y) flags |= 8;
+  if (c.rgb_enabled) flags |= 16;
+  if (c.oled_enabled) flags |= 32;
+  flags |= ((c.mouse_curve || 0) & 3) << 6;
+  buf[8] = flags;
+  buf[9] = c.joy_deadzone ?? 14;
+  buf[10] = c.joy_throttle_ms ?? 8;
+  buf[11] = c.joy_click_btn ?? 0;
+  buf[12] = c.rgb_brightness ?? 12;
+  const cols = c.rgb_colors || ["#0000c8","#00c8c8","#c88c00","#c800c8","#00dc00"];
+  for (let i = 0; i < 5; i++) {
+    const h = (cols[i] || "#0000c8").replace("#", "");
+    buf[13 + i * 3] = parseInt(h.slice(0,2), 16) || 0;
+    buf[14 + i * 3] = parseInt(h.slice(2,4), 16) || 0;
+    buf[15 + i * 3] = parseInt(h.slice(4,6), 16) || 0;
+  }
+  return Array.from(buf);
+}
+
+function unpackCfgClient(d) {
+  const dv = new DataView(d.buffer, d.byteOffset, d.byteLength);
+  const f = d[8];
+  const rgb_colors = [];
+  for (let i = 0; i < 5; i++) {
+    const r = d[13 + i*3], g = d[14 + i*3], b = d[15 + i*3];
+    rgb_colors.push("#" + [r,g,b].map(v => v.toString(16).padStart(2,"0")).join(""));
+  }
+  return {
+    tapping_term: dv.getUint16(0, true),
+    mouse_speed_pct: dv.getUint16(2, true),
+    joy_x_center: dv.getUint16(4, true),
+    joy_y_center: dv.getUint16(6, true),
+    sync_enabled: !!(f & 1), combo_enabled: !!(f & 2), joy_invert_x: !!(f & 4),
+    joy_invert_y: !!(f & 8), rgb_enabled: !!(f & 16), oled_enabled: !!(f & 32),
+    mouse_curve: (f >> 6) & 3,
+    joy_deadzone: d[9], joy_throttle_ms: d[10], joy_click_btn: d[11], rgb_brightness: d[12],
+    rgb_colors
+  };
+}
+
+// ---------- Unified Transport ----------
+async function apiFetch(path, method = "GET", body = null) {
+  const opts = { method, headers: { "Content-Type": "application/json" } };
+  if (body !== null && method !== "GET") opts.body = JSON.stringify(body);
+  const r = await fetch(API_BASE + path, opts);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+  return j;
+}
+
+async function fetchStatus() {
+  if (state.mode === "http") return await apiFetch("/api/status");
+  const out = { bridge: { host: "WebHID", port: "USB", protocol_version: 3 }, left: { connected: false }, right: { connected: false } };
+  for (const s of ["left", "right"]) {
+    if (state.webhid[s]?.opened) {
+      const rsp = await webhidRpc(s, CMD.INFO);
+      out[s] = { connected: true, active_layers_mask: rsp[8], joystick: s === "right" ? { raw_x: rsp[10]|(rsp[11]<<8), raw_y: rsp[12]|(rsp[13]<<8), sw: !!rsp[14] } : undefined };
+    }
+  }
+  return out;
+}
+
+async function loadSideData(side) {
+  if (state.mode === "http") {
+    const cfg = await apiFetch(`/api/config/${side}`);
+    state.configs[side] = cfg;
+    for (let l = 0; l < 4; l++) {
+      const res = await apiFetch(`/api/keymap/${side}/${l}`);
+      state.keymaps[side][l] = res.matrix;
+    }
+  } else {
+    const cfgRsp = await webhidRpc(side, CMD.GET_CFG);
+    state.configs[side] = unpackCfgClient(cfgRsp.slice(4, 32));
+    for (let l = 0; l < 4; l++) {
+      const vals = [];
+      for (const ch of [0, 1]) {
+        const r = await webhidRpc(side, CMD.GET_LAYER, [l, ch]);
+        for (let i = 0; i < r[5]; i++) vals.push(r[6 + i*2] | (r[7 + i*2] << 8));
+      }
+      for (let idx = 0; idx < 24; idx++) state.keymaps[side][l][Math.floor(idx/6)][idx%6] = vals[idx] || 0;
+    }
+  }
+}
+
+async function writeKey(side, layer, row, col, kc) {
+  if (state.mode === "http") {
+    await apiFetch(`/api/keymap/${side}/${layer}/${row}/${col}`, "POST", { keycode: kc });
+  } else {
+    await webhidRpc(side, CMD.SET_KEY, [layer, row, col, kc & 0xFF, (kc >> 8) & 0xFF]);
+  }
+  state.keymaps[side][layer][row][col] = kc;
+  renderKeyboards();
+  toast(`Saved ${side.toUpperCase()} L${layer} (${row},${col}) → ${formatKeycode(kc).name}`);
+}
+
+async function writeConfig(side, patch) {
+  if (state.mode === "http") {
+    state.configs[side] = await apiFetch(`/api/config/${side}`, "POST", patch);
+  } else {
+    const merged = Object.assign({}, state.configs[side], patch);
+    await webhidRpc(side, CMD.SET_CFG, [28, ...packCfgClient(merged)]);
+    state.configs[side] = merged;
+  }
+}
+
+// ---------- UI Rendering ----------
+function renderSideGrid(side) {
+  const host = document.getElementById(side === "left" ? "leftGrid" : "rightGrid");
+  host.innerHTML = "";
+  const mat = state.keymaps[side][state.activeLayer];
+  const colsOrder = side === "left" ? [5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5];
+
+  for (let r = 0; r < 4; r++) {
+    for (const c of colsOrder) {
+      if (r === 3 && c < 3) {
+        const sp = document.createElement("div");
+        sp.className = "spacer";
+        host.appendChild(sp);
+        continue;
+      }
+      const kc = mat[r][c] || 0;
+      const info = formatKeycode(kc);
+      const btn = document.createElement("div");
+      btn.className = "keycap" + (kc === 1 ? " trns" : "") + (state.selected.side === side && state.selected.row === r && state.selected.col === c ? " selected" : "");
+      btn.innerHTML = `<span class="lbl">${info.shortLabel}</span><span class="sub">${info.name}</span>`;
+      btn.onclick = () => {
+        state.selected = { side, row: r, col: c };
+        renderKeyboards();
+        document.getElementById("pickerTarget").textContent = `→ ${side.toUpperCase()} Layer ${state.activeLayer} [row ${r}, col ${c}]`;
+      };
+      host.appendChild(btn);
+    }
+  }
+}
+
+function renderKeyboards() {
+  renderSideGrid("left");
+  renderSideGrid("right");
+  document.getElementById("pickerTarget").textContent = `→ ${state.selected.side.toUpperCase()} Layer ${state.activeLayer} [row ${state.selected.row}, col ${state.selected.col}]`;
+}
+
+let activeCat = Object.keys(KEYCODES)[0];
+function renderPicker() {
+  const cats = document.getElementById("pickerCats");
+  cats.innerHTML = "";
+  for (const name of Object.keys(KEYCODES)) {
+    const b = document.createElement("button");
+    b.className = "cat-btn" + (name === activeCat ? " active" : "");
+    b.textContent = name;
+    b.onclick = () => { activeCat = name; renderPicker(); };
+    cats.appendChild(b);
+  }
+  const q = document.getElementById("kcSearch").value.trim().toUpperCase();
+  const list = q ? Object.values(KEYCODES).flat().filter(([_, n, s]) => n.toUpperCase().includes(q) || s.toUpperCase().includes(q)) : KEYCODES[activeCat];
+  const grid = document.getElementById("pickerGrid");
+  grid.innerHTML = "";
+  for (const [code, name, shortLabel] of list) {
+    const chip = document.createElement("button");
+    chip.className = "kc-chip";
+    chip.title = `${name} (0x${code.toString(16).padStart(4,"0").toUpperCase()})`;
+    chip.textContent = shortLabel;
+    chip.onclick = () => writeKey(state.selected.side, state.activeLayer, state.selected.row, state.selected.col, code).catch(e => toast(e.message, true));
+    grid.appendChild(chip);
+  }
+}
+
+function applyCfgToForm() {
+  const r = state.configs.right || state.configs.left;
+  const l = state.configs.left || state.configs.right;
+  if (r) {
+    document.getElementById("rngSpeed").value = r.mouse_speed_pct;
+    document.getElementById("valSpeed").textContent = `${r.mouse_speed_pct}%`;
+    document.getElementById("selCurve").value = String(r.mouse_curve);
+    document.getElementById("rngDeadzone").value = r.joy_deadzone;
+    document.getElementById("valDeadzone").textContent = r.joy_deadzone;
+    document.getElementById("rngThrottle").value = r.joy_throttle_ms;
+    document.getElementById("valThrottle").textContent = `${r.joy_throttle_ms} ms`;
+    document.getElementById("selClickBtn").value = String(r.joy_click_btn);
+    document.getElementById("chkInvX").checked = r.joy_invert_x;
+    document.getElementById("chkInvY").checked = r.joy_invert_y;
+    document.getElementById("cfgCenterX").textContent = r.joy_x_center;
+    document.getElementById("cfgCenterY").textContent = r.joy_y_center;
+    document.getElementById("chkCombo").checked = r.combo_enabled;
+    document.getElementById("chkRgb").checked = r.rgb_enabled;
+    document.getElementById("rngBright").value = r.rgb_brightness;
+    document.getElementById("valBright").textContent = `${r.rgb_brightness}%`;
+    if (r.rgb_colors) r.rgb_colors.forEach((c, i) => { const el = document.getElementById(`col${i}`); if (el) el.value = c; });
+  }
+  if (l) {
+    document.getElementById("rngTapTerm").value = l.tapping_term;
+    document.getElementById("valTapTerm").textContent = `${l.tapping_term} ms`;
+    document.getElementById("chkSync").checked = l.sync_enabled;
+    document.getElementById("chkOled").checked = l.oled_enabled;
+  }
+}
+
+function drawJoystickCanvas(rawX, rawY, sw) {
+  const cvs = document.getElementById("joyCanvas");
+  const ctx = cvs.getContext("2d");
+  const w = cvs.width, h = cvs.height, cx = w/2, cy = h/2;
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = "#30363d";
+  ctx.beginPath(); ctx.moveTo(cx, 10); ctx.lineTo(cx, h-10); ctx.moveTo(10, cy); ctx.lineTo(w-10, cy); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, 95, 0, Math.PI * 2); ctx.stroke();
+
+  const rCfg = state.configs.right || { joy_x_center: 512, joy_y_center: 502, joy_deadzone: 14, joy_invert_x: true, joy_invert_y: false };
+  const dzR = (rCfg.joy_deadzone / 512) * 95;
+  ctx.strokeStyle = "#f59e0b";
+  ctx.beginPath(); ctx.arc(cx, cy, dzR, 0, Math.PI * 2); ctx.stroke();
+
+  let dx = rCfg.joy_invert_x ? (rCfg.joy_x_center - rawX) : (rawX - rCfg.joy_x_center);
+  let dy = rCfg.joy_invert_y ? (rCfg.joy_y_center - rawY) : (rawY - rCfg.joy_y_center);
+  const px = Math.max(12, Math.min(w-12, cx + (dx / 512) * 95));
+  const py = Math.max(12, Math.min(h-12, cy + (dy / 512) * 95));
+  ctx.fillStyle = sw ? "#22c55e" : "#22d3ee";
+  ctx.beginPath(); ctx.arc(px, py, sw ? 11 : 8, 0, Math.PI * 2); ctx.fill();
+}
+
+function setPill(id, mode, text) {
+  const el = document.getElementById(id);
+  el.className = "pill " + mode;
+  el.innerHTML = `<span class="dot"></span>${text}`;
+}
+
+function updateSideBadges(st) {
+  for (const [side, id, hex] of [["left", "leftBadge", "0x4B36"], ["right", "rightBadge", "0x4B38"]]) {
+    const s = st[side];
+    if (s.connected && s.studio_ready !== false) setPill(id, "ok", `${side[0].toUpperCase()+side.slice(1)} ${hex}: Studio Ready`);
+    else if (s.connected) setPill(id, "warn", `${side[0].toUpperCase()+side.slice(1)} ${hex}: Flash Studio UF2`);
+    else setPill(id, "err", `${side[0].toUpperCase()+side.slice(1)} ${hex}: Offline`);
+  }
+}
+
+async function syncAll() {
+  try {
+    const st = await fetchStatus();
+    setPill("bridgeBadge", "ok", state.mode === "http" ? "API: 127.0.0.1:8765" : "Mode: Direct WebHID");
+    updateSideBadges(st);
+    if (st.left.connected && st.left.studio_ready !== false) await loadSideData("left");
+    if (st.right.connected && st.right.studio_ready !== false) await loadSideData("right");
+    renderKeyboards();
+    applyCfgToForm();
+    if (st.right.joystick) drawJoystickCanvas(st.right.joystick.raw_x, st.right.joystick.raw_y, st.right.joystick.sw);
+    if ((st.left.connected && st.left.studio_ready === false) || (st.right.connected && st.right.studio_ready === false)) {
+      toast("Board connected — flash latest With-Joystick UF2 once for live editing", true);
+    } else {
+      toast("Synced from keyboards");
+    }
+  } catch (e) {
+    setPill("bridgeBadge", "err", "API: Bridge Offline");
+    toast("Start START-SPLIT-SYNC.bat or click Connect USB Direct", true);
+  }
+}
+
+// Live status + joystick poll loop
+setInterval(async () => {
+  if (!state.pollLive) return;
+  try {
+    const st = await fetchStatus();
+    setPill("bridgeBadge", "ok", state.mode === "http" ? "API: 127.0.0.1:8765" : "Mode: Direct WebHID");
+    updateSideBadges(st);
+    const activeMask = (st.left.active_layers_mask || 0) | (st.right.active_layers_mask || 0);
+    let top = 0;
+    for (let l = 3; l >= 1; l--) if (activeMask & (1 << l)) { top = l; break; }
+    document.querySelectorAll(".layer-btn").forEach(b => b.classList.toggle("hw-live", Number(b.dataset.layer) === top));
+    if (st.right.joystick) {
+      const j = st.right.joystick;
+      document.getElementById("liveX").textContent = j.raw_x;
+      document.getElementById("liveY").textContent = j.raw_y;
+      document.getElementById("liveSw").textContent = j.sw ? "PRESSED (Click)" : "Released";
+      drawJoystickCanvas(j.raw_x, j.raw_y, j.sw);
+    }
+  } catch {}
+}, 220);
+
+// Events
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+  document.querySelectorAll(".view").forEach(x => x.classList.remove("active"));
+  t.classList.add("active");
+  document.getElementById("tab-" + t.dataset.tab).classList.add("active");
+});
+
+document.querySelectorAll(".layer-btn").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".layer-btn").forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  state.activeLayer = Number(b.dataset.layer);
+  renderKeyboards();
+});
+
+document.getElementById("kcSearch").oninput = renderPicker;
+document.getElementById("btnRefresh").onclick = syncAll;
+
+document.getElementById("btnWebHid").onclick = async () => {
+  if (!navigator.hid) { toast("Use Chrome or Edge for WebHID", true); return; }
+  try {
+    const devs = await navigator.hid.requestDevice({ filters: [{ vendorId: 0xFEED, usagePage: 0xFF60, usage: 0x61 }] });
+    for (const d of devs) {
+      if (!d.opened) await d.open();
+      if (d.productId === 0x4B36) { state.webhid.left = d; attachWebHidListener("left", d); }
+      if (d.productId === 0x4B38) { state.webhid.right = d; attachWebHidListener("right", d); }
+    }
+    state.mode = "webhid";
+    await syncAll();
+  } catch (e) { toast(e.message, true); }
+};
+
+document.getElementById("btnApplyBuilder").onclick = () => {
+  const type = document.getElementById("bldType").value;
+  const p = Number(document.getElementById("bldParam").value);
+  const rawTxt = document.getElementById("bldTapKey").value.trim().toUpperCase();
+  let kc = 0;
+  if (type === "HEX") {
+    kc = parseInt(rawTxt, 16);
+  } else {
+    const tap = rawTxt.startsWith("0X") ? parseInt(rawTxt, 16) : (NAME_TO_CODE.get(rawTxt) ?? NAME_TO_CODE.get("KC_" + rawTxt));
+    if (tap === undefined || Number.isNaN(tap)) { toast(`Unknown key: ${rawTxt}`, true); return; }
+    if (type === "LT") kc = 0x4000 | ((p & 0xF) << 8) | (tap & 0xFF);
+    if (type === "MT") { const mods = [1, 2, 4, 8]; kc = 0x2000 | (mods[p] << 8) | (tap & 0xFF); }
+    if (type === "MOD") { const mods = [0x0100, 0x0200, 0x0400, 0x0800]; kc = mods[p] | (tap & 0xFF); }
+  }
+  if (Number.isNaN(kc)) { toast("Invalid hex code", true); return; }
+  writeKey(state.selected.side, state.activeLayer, state.selected.row, state.selected.col, kc).catch(e => toast(e.message, true));
+};
+
+["rngSpeed","rngDeadzone","rngThrottle","rngTapTerm","rngBright"].forEach(id => {
+  document.getElementById(id).oninput = e => {
+    const v = e.target.value;
+    if (id === "rngSpeed") document.getElementById("valSpeed").textContent = `${v}%`;
+    if (id === "rngDeadzone") document.getElementById("valDeadzone").textContent = v;
+    if (id === "rngThrottle") document.getElementById("valThrottle").textContent = `${v} ms`;
+    if (id === "rngTapTerm") document.getElementById("valTapTerm").textContent = `${v} ms`;
+    if (id === "rngBright") document.getElementById("valBright").textContent = `${v}%`;
+  };
+});
+
+document.getElementById("btnApplyMouse").onclick = async () => {
+  try {
+    await writeConfig("right", {
+      mouse_speed_pct: Number(document.getElementById("rngSpeed").value),
+      mouse_curve: Number(document.getElementById("selCurve").value),
+      joy_deadzone: Number(document.getElementById("rngDeadzone").value),
+      joy_throttle_ms: Number(document.getElementById("rngThrottle").value),
+      joy_click_btn: Number(document.getElementById("selClickBtn").value),
+      joy_invert_x: document.getElementById("chkInvX").checked,
+      joy_invert_y: document.getElementById("chkInvY").checked,
+    });
+    toast("Mouse settings saved to EEPROM");
+  } catch (e) { toast(e.message, true); }
+};
+
+document.getElementById("btnCalibrate").onclick = async () => {
+  try {
+    let cx, cy;
+    if (state.mode === "http") {
+      const res = await apiFetch("/api/mouse/calibrate", "POST", {});
+      cx = res.x_center; cy = res.y_center;
+    } else {
+      const r = await webhidRpc("right", CMD.CAL);
+      cx = r[4] | (r[5] << 8); cy = r[6] | (r[7] << 8);
+    }
+    document.getElementById("cfgCenterX").textContent = cx;
+    document.getElementById("cfgCenterY").textContent = cy;
+    if (state.configs.right) { state.configs.right.joy_x_center = cx; state.configs.right.joy_y_center = cy; }
+    toast(`Calibrated center: X=${cx}, Y=${cy}`);
+  } catch (e) { toast(e.message, true); }
+};
+
+document.getElementById("btnPollLive").onclick = e => {
+  state.pollLive = !state.pollLive;
+  e.target.textContent = `Toggle Live Monitor (${state.pollLive ? "ON" : "OFF"})`;
+};
+
+document.getElementById("btnApplyTuning").onclick = async () => {
+  const tap = Number(document.getElementById("rngTapTerm").value);
+  const sync = document.getElementById("chkSync").checked;
+  const combo = document.getElementById("chkCombo").checked;
+  const oled = document.getElementById("chkOled").checked;
+  try {
+    if (state.configs.left) await writeConfig("left", { tapping_term: tap, sync_enabled: sync, oled_enabled: oled });
+    if (state.configs.right) await writeConfig("right", { tapping_term: tap, sync_enabled: sync, combo_enabled: combo });
+    toast("Timing & features saved");
+  } catch (e) { toast(e.message, true); }
+};
+
+document.getElementById("btnApplyRgb").onclick = async () => {
+  try {
+    await writeConfig("right", {
+      rgb_enabled: document.getElementById("chkRgb").checked,
+      rgb_brightness: Number(document.getElementById("rngBright").value),
+      rgb_colors: [0,1,2,3,4].map(i => document.getElementById(`col${i}`).value),
+    });
+    toast("RGB colors & brightness saved");
+  } catch (e) { toast(e.message, true); }
+};
+
+document.getElementById("btnExport").onclick = async () => {
+  const bundle = state.mode === "http" ? await apiFetch("/api/export") : { version: 3, halves: { left: { config: state.configs.left, layers: state.keymaps.left }, right: { config: state.configs.right, layers: state.keymaps.right } } };
+  const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "kirtan-split-corne-backup.json";
+  a.click();
+};
+
+document.getElementById("btnImportTrigger").onclick = () => document.getElementById("fileImport").click();
+document.getElementById("fileImport").onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (state.mode === "http") {
+      await apiFetch("/api/import", "POST", data);
+    } else {
+      for (const s of ["left", "right"]) {
+        const h = data.halves?.[s];
+        if (!h || !state.webhid[s]?.opened) continue;
+        if (h.config) await writeConfig(s, h.config);
+        if (h.layers) for (let l = 0; l < 4; l++) for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) await writeKey(s, l, r, c, h.layers[l][r][c]);
+      }
+    }
+    await syncAll();
+    toast("Imported & flashed JSON to EEPROM");
+  } catch (err) { toast(err.message, true); }
+  e.target.value = "";
+};
+
+document.querySelectorAll(".api-preset").forEach(b => b.onclick = () => {
+  document.getElementById("apiMethod").value = b.dataset.m;
+  document.getElementById("apiPath").value = b.dataset.p;
+  document.getElementById("apiBody").value = b.dataset.b;
+});
+
+document.getElementById("btnRunApi").onclick = async () => {
+  const m = document.getElementById("apiMethod").value;
+  const p = document.getElementById("apiPath").value.trim();
+  const rawB = document.getElementById("apiBody").value.trim();
+  try {
+    const res = await apiFetch(p, m, m === "POST" && rawB ? JSON.parse(rawB) : null);
+    document.getElementById("apiResp").textContent = JSON.stringify(res, null, 2);
+  } catch (e) {
+    document.getElementById("apiResp").textContent = JSON.stringify({ error: e.message }, null, 2);
+  }
+};
+
+async function resetSide(target) {
+  if (!confirm(`Reset ${target} EEPROM keymaps & settings back to defaults?`)) return;
+  try {
+    if (state.mode === "http") await apiFetch(`/api/reset/${target}`, "POST", {});
+    else if (target === "both") { if (state.webhid.left) await webhidRpc("left", CMD.RESET); if (state.webhid.right) await webhidRpc("right", CMD.RESET); }
+    else await webhidRpc(target, CMD.RESET);
+    await syncAll();
+    toast(`Reset ${target} complete`);
+  } catch (e) { toast(e.message, true); }
+}
+document.getElementById("btnResetLeft").onclick = () => resetSide("left");
+document.getElementById("btnResetRight").onclick = () => resetSide("right");
+document.getElementById("btnResetBoth").onclick = () => resetSide("both");
+
+renderPicker();
+renderKeyboards();
+drawJoystickCanvas(512, 502, false);
+syncAll();
+</script>
+</body>
+</html>
