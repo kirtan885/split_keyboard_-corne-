@@ -7,3 +7,4 @@ __pycache__/
 # Local scratch / backup zips or OS junk
 Thumbs.db
 desktop.ini
+saved_layouts.json

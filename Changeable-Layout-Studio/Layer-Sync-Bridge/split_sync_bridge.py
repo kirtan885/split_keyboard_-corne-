@@ -321,6 +321,24 @@ class BridgeRuntime:
 
 RUNTIME = BridgeRuntime()
 STUDIO_HTML_PATH = Path(__file__).resolve().parent.parent / "Keyboard-Studio.html"
+SAVED_LAYOUTS_PATH = Path(__file__).resolve().with_name("saved_layouts.json")
+LAYOUTS_LOCK = threading.Lock()
+
+
+def load_saved_layouts():
+    with LAYOUTS_LOCK:
+        if not SAVED_LAYOUTS_PATH.exists():
+            return []
+        try:
+            data = json.loads(SAVED_LAYOUTS_PATH.read_text(encoding="utf-8"))
+            return data if isinstance(data, list) else []
+        except Exception:
+            return []
+
+
+def write_saved_layouts(items):
+    with LAYOUTS_LOCK:
+        SAVED_LAYOUTS_PATH.write_text(json.dumps(items, indent=2), encoding="utf-8")
 
 
 def make_http_handler():
@@ -330,7 +348,7 @@ def make_http_handler():
 
         def send_cors(self):
             self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
             self.send_header("Cache-Control", "no-store")
 
@@ -388,8 +406,15 @@ def make_http_handler():
                             "POST /api/reset/{left|right|both}",
                             "GET /api/export",
                             "POST /api/import",
+                            "GET /api/layouts",
+                            "POST /api/layouts",
+                            "DELETE /api/layouts/{id}",
                         ],
                     })
+                    return
+
+                if path == "/api/layouts":
+                    self.send_json(200, {"layouts": load_saved_layouts()})
                     return
 
                 if path == "/api/status":
@@ -503,11 +528,43 @@ def make_http_handler():
                     self.send_json(200, {"ok": True, "applied": applied})
                     return
 
+                if path == "/api/layouts":
+                    name = str(body.get("name", "")).strip()
+                    if not name:
+                        raise ValueError("Layout name is required")
+                    layout_id = str(body.get("id") or f"custom-{int(time.time() * 1000)}")
+                    entry = {
+                        "id": layout_id,
+                        "name": name,
+                        "notes": str(body.get("notes", "")).strip(),
+                        "halves": body.get("halves", {}),
+                        "saved_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    }
+                    items = [x for x in load_saved_layouts() if x.get("id") != layout_id]
+                    items.append(entry)
+                    write_saved_layouts(items)
+                    self.send_json(200, {"ok": True, "layout": entry, "layouts": items})
+                    return
+
                 self.send_json(404, {"error": f"Unknown POST endpoint: {path}"})
             except ConnectionError as exc:
                 self.send_json(503, {"error": str(exc)})
             except TimeoutError as exc:
                 self.send_json(504, {"error": str(exc)})
+            except Exception as exc:
+                self.send_json(400, {"error": str(exc)})
+
+        def do_DELETE(self):
+            path = urlparse(self.path).path
+            parts = [p for p in path.split("/") if p]
+            try:
+                if len(parts) == 3 and parts[:2] == ["api", "layouts"]:
+                    target_id = parts[2]
+                    items = [x for x in load_saved_layouts() if x.get("id") != target_id]
+                    write_saved_layouts(items)
+                    self.send_json(200, {"ok": True, "layouts": items})
+                    return
+                self.send_json(404, {"error": f"Unknown DELETE endpoint: {path}"})
             except Exception as exc:
                 self.send_json(400, {"error": str(exc)})
 
