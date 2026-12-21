@@ -390,7 +390,7 @@ LAYOUTS_LOCK = threading.Lock()
 
 SKIP_DIRS = {".git", "__pycache__", ".venv", "qmk_firmware"}
 SKIP_NAMES = {"saved_layouts.json", "Thumbs.db", "desktop.ini"}
-ALLOWED_EXTS = {".uf2", ".apk", ".py", ".bat", ".zip", ".html", ".txt", ".md", ".json", ".c", ".h", ".xml", ".java", ".mk"}
+ALLOWED_EXTS = {".uf2", ".apk", ".exe", ".py", ".bat", ".zip", ".html", ".txt", ".md", ".json", ".c", ".h", ".xml", ".java", ".mk"}
 
 
 def is_downloadable_file(p: Path) -> bool:

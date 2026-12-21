@@ -954,7 +954,8 @@ POST /api/reset/{left|right|both}</pre>
             <option value=".uf2">Firmware (.uf2)</option>
             <option value=".zip">Zip Bundles (.zip)</option>
             <option value=".apk">Android App (.apk)</option>
-            <option value="SCRIPT">Bridges & Scripts (.py / .bat)</option>
+            <option value=".exe">Portable Exe (.exe)</option>
+            <option value="SCRIPT">Bridges & Scripts (.exe / .py / .bat)</option>
             <option value="SRC">QMK C / Config (.c / .h / .json / rules.mk)</option>
             <option value="DOC">Web UI & Docs (.html / .txt / .md)</option>
           </select>
@@ -2286,13 +2287,23 @@ const DL_EDITIONS = [
 
 const DL_SOFTWARE = [
   {
-    title: "Windows Sync Bridge & Studio API (v3.4)",
-    tag: "PC Required",
+    title: "Portable Split Sync Exe (Zero-Install Windows)",
+    tag: "Any Windows PC",
     best: true,
-    desc: "Syncs layers between both USB halves (0x4B36 <-> 0x4B38), hosts http://127.0.0.1:8765 REST API, serves Keyboard-Studio.html, and stores saved_layouts.json.",
+    desc: "Single 59 KB standalone Windows tray app (zero Python, zero pip, zero install). Copy to any Windows laptop or USB drive and double-click to sync Left <-> Right halves immediately, with 1-click Startup toggle.",
     links: [
-      { label: "split_sync_bridge.py", path: "Changeable-Layout-Studio/Layer-Sync-Bridge/split_sync_bridge.py", primary: true },
+      { label: "Kirtan-Split-Sync.exe", path: "Changeable-Layout-Studio/Layer-Sync-Bridge/Kirtan-Split-Sync.exe", primary: true },
+      { label: "kirtan_split_sync.c", path: "Changeable-Layout-Studio/Layer-Sync-Bridge/kirtan_split_sync.c" },
+    ],
+  },
+  {
+    title: "Full Windows Sync Bridge & Studio API",
+    tag: "Your Laptop Startup",
+    best: true,
+    desc: "Syncs layers between both USB halves (0x4B36 <-> 0x4B38), hosts http://127.0.0.1:8765 REST API, serves Keyboard-Studio.html, and auto-installs Windows Startup background sync.",
+    links: [
       { label: "START-SPLIT-SYNC.bat", path: "Changeable-Layout-Studio/Layer-Sync-Bridge/START-SPLIT-SYNC.bat", primary: true },
+      { label: "split_sync_bridge.py", path: "Changeable-Layout-Studio/Layer-Sync-Bridge/split_sync_bridge.py" },
       { label: "Keyboard-Studio.html", path: "Changeable-Layout-Studio/Keyboard-Studio.html" },
       { label: "Studio README.txt", path: "Changeable-Layout-Studio/README.txt" },
     ],
@@ -2455,8 +2466,8 @@ function renderRepoFiles() {
   const extF = document.getElementById("dlExtFilter")?.value || "ALL";
   const rows = repoFilesCache.filter(f => {
     if (q && !f.path.toLowerCase().includes(q)) return false;
-    if (extF === ".uf2" || extF === ".zip" || extF === ".apk") return f.ext === extF;
-    if (extF === "SCRIPT") return f.ext === ".py" || f.ext === ".bat";
+    if (extF === ".uf2" || extF === ".zip" || extF === ".apk" || extF === ".exe") return f.ext === extF;
+    if (extF === "SCRIPT") return f.ext === ".exe" || f.ext === ".py" || f.ext === ".bat";
     if (extF === "SRC") return [".c", ".h", ".json", ".mk", "rules.mk", ".java", ".xml"].includes(f.ext);
     if (extF === "DOC") return [".html", ".txt", ".md"].includes(f.ext);
     return true;
