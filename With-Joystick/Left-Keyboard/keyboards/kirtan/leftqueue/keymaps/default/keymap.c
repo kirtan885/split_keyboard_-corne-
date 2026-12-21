@@ -3,8 +3,6 @@
 
 #include QMK_KEYBOARD_H
 #include "raw_hid.h"
-#include "dynamic_keymap.h"
-#include "eeconfig.h"
 #include "symbols_image.h"
 #include "spotify_frames.h"
 #include <stdio.h>
@@ -12,47 +10,6 @@
 
 enum layers { BASE, SYMBOLS, NAV, FN };
 enum custom_keycodes { SYM_THUMB = SAFE_RANGE };
-
-#define STUDIO_REQ_MAGIC 0xAA
-#define STUDIO_RSP_MAGIC 0xAB
-#define STUDIO_TX_SLOTS  4
-
-#define STUDIO_FLAG_SYNC_EN   (1U << 0)
-#define STUDIO_FLAG_COMBO_EN  (1U << 1)
-#define STUDIO_FLAG_INV_X     (1U << 2)
-#define STUDIO_FLAG_INV_Y     (1U << 3)
-#define STUDIO_FLAG_RGB_EN    (1U << 4)
-#define STUDIO_FLAG_OLED_EN   (1U << 5)
-
-enum studio_cmds {
-    CMD_GET_INFO       = 0x01,
-    CMD_GET_LAYER      = 0x02,
-    CMD_SET_KEY        = 0x03,
-    CMD_GET_CFG        = 0x04,
-    CMD_SET_CFG        = 0x05,
-    CMD_CAL_JOYSTICK   = 0x06,
-    CMD_RESET_DEFAULTS = 0x07,
-};
-
-typedef struct __attribute__((packed)) {
-    uint16_t tapping_term;
-    uint16_t mouse_speed_pct;
-    uint16_t joy_x_center;
-    uint16_t joy_y_center;
-    uint8_t  flags;
-    uint8_t  joy_deadzone;
-    uint8_t  joy_throttle_ms;
-    uint8_t  joy_click_btn;
-    uint8_t  rgb_brightness;
-    uint8_t  rgb_colors[5][3];
-} studio_cfg_t;
-
-_Static_assert(sizeof(studio_cfg_t) == 28, "studio_cfg_t must be 28 bytes");
-
-static studio_cfg_t studio_cfg;
-static uint8_t studio_tx_ring[STUDIO_TX_SLOTS][32];
-static uint8_t studio_tx_head;
-static uint8_t studio_tx_count;
 
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [BASE] = LAYOUT_ortho_4x6(
@@ -157,7 +114,9 @@ static void stop_music_volume_hold(void) {
     }
 }
 
-static uint8_t local_layers;
+static bool local_sym;
+static bool local_nav;
+static bool local_fn;
 static uint8_t remote_layers;
 static bool remote_oneshot;
 static uint8_t last_sent_sync = 0xFF;
@@ -171,68 +130,30 @@ static uint16_t last_key_seq;
 static char music_action_label[6] = "";
 static uint32_t music_action_at;
 
-static void fill_default_studio_cfg(studio_cfg_t *cfg) {
-    memset(cfg, 0, sizeof(*cfg));
-    cfg->tapping_term    = TAPPING_TERM;
-    cfg->mouse_speed_pct = 100;
-    cfg->joy_x_center    = 512;
-    cfg->joy_y_center    = 502;
-    cfg->flags           = STUDIO_FLAG_SYNC_EN | STUDIO_FLAG_OLED_EN;
-    cfg->joy_deadzone    = 14;
-    cfg->joy_throttle_ms = 8;
-    cfg->rgb_brightness  = 12;
-}
-
-static void sanitize_studio_cfg(studio_cfg_t *cfg) {
-    if (cfg->tapping_term < 50 || cfg->tapping_term > 600) cfg->tapping_term = TAPPING_TERM;
-}
-
-static void queue_studio_reply(const uint8_t *pkt) {
-    if (studio_tx_count >= STUDIO_TX_SLOTS) return;
-    uint8_t tail = (studio_tx_head + studio_tx_count) % STUDIO_TX_SLOTS;
-    memcpy(studio_tx_ring[tail], pkt, 32);
-    studio_tx_count++;
+static uint8_t get_local_layer_mask(void) {
+    uint8_t mask = 0;
+    if (local_sym) mask |= (1U << SYMBOLS);
+    if (local_nav) mask |= (1U << NAV);
+    if (local_fn) mask |= (1U << FN);
+    return mask;
 }
 
 static uint8_t get_sync_payload(void) {
-    return (local_layers & 0x0F) | (get_oneshot_mods() ? 0x80 : 0);
+    return get_local_layer_mask() | (get_oneshot_mods() ? 0x80 : 0);
 }
 
 static uint8_t compute_combined_layers(void) {
-    uint8_t combined = local_layers & 0x0F;
-    if (studio_cfg.flags & STUDIO_FLAG_SYNC_EN) {
-        combined |= (remote_layers & 0x0F);
-    }
+    uint8_t combined = get_local_layer_mask() | (remote_layers & 0x0F);
     if ((combined & (1U << SYMBOLS)) && (combined & (1U << NAV))) {
         combined |= (1U << FN);
     }
     return combined;
 }
 
-void eeconfig_init_user(void) {
-    fill_default_studio_cfg(&studio_cfg);
-    eeconfig_update_user_datablock(&studio_cfg, 0, sizeof(studio_cfg));
-    dynamic_keymap_reset();
-}
-
 void keyboard_post_init_user(void) {
     usb_ready = true;
-    if (!eeconfig_is_user_datablock_valid()) {
-        eeconfig_init_user();
-    } else {
-        eeconfig_read_user_datablock(&studio_cfg, 0, sizeof(studio_cfg));
-        sanitize_studio_cfg(&studio_cfg);
-    }
     rgblight_disable_noeeprom();
 }
-
-#ifdef TAPPING_TERM_PER_KEY
-uint16_t get_tapping_term(uint16_t keycode, keyrecord_t *record) {
-    (void)keycode;
-    (void)record;
-    return studio_cfg.tapping_term ? studio_cfg.tapping_term : TAPPING_TERM;
-}
-#endif
 
 oled_rotation_t oled_init_user(oled_rotation_t rotation) {
     (void)rotation;
@@ -250,45 +171,11 @@ void oneshot_mods_changed_user(uint8_t mods) {
     sync_dirty = true;
 }
 
-static void format_keycode_label(uint16_t kc, uint8_t top, uint8_t row, uint8_t col, char *out, size_t len) {
-    if (kc == KC_TRNS) kc = dynamic_keymap_get_keycode(BASE, row, col);
-    if (kc >= KC_A && kc <= KC_Z) { snprintf(out, len, "%c   ", 'A' + (kc - KC_A)); return; }
-    if (kc >= KC_1 && kc <= KC_9) { snprintf(out, len, "%c   ", '1' + (kc - KC_1)); return; }
-    if (kc == KC_0) { snprintf(out, len, "0   "); return; }
-    if (kc >= KC_F1 && kc <= KC_F12) { snprintf(out, len, "F%-3u", (unsigned)(kc - KC_F1 + 1)); return; }
-    if (kc == SYM_THUMB) { snprintf(out, len, "SYM "); return; }
-    if (IS_QK_LAYER_TAP(kc)) { snprintf(out, len, "L%-3u", (unsigned)(QK_LAYER_TAP_GET_LAYER(kc) & 0x0F)); return; }
-    if (IS_QK_MOD_TAP(kc)) { snprintf(out, len, "MT  "); return; }
-    if (IS_QK_MOMENTARY(kc)) { snprintf(out, len, "M%-3u", (unsigned)(QK_MOMENTARY_GET_LAYER(kc) & 0x1F)); return; }
-    switch (kc) {
-        case KC_TAB:  snprintf(out, len, "TAB "); return;
-        case KC_ENT:  snprintf(out, len, "ENT "); return;
-        case KC_ESC:  snprintf(out, len, "ESC "); return;
-        case KC_SPC:  snprintf(out, len, "SPC "); return;
-        case KC_BSPC: snprintf(out, len, "BSP "); return;
-        case KC_LCTL: snprintf(out, len, "CTL "); return;
-        case KC_LSFT: snprintf(out, len, "SFT "); return;
-        case KC_LALT: snprintf(out, len, "ALT "); return;
-        case KC_LGUI: snprintf(out, len, "WIN "); return;
-        case KC_CAPS: snprintf(out, len, "CAP "); return;
-        case KC_HOME: snprintf(out, len, "HOM "); return;
-        case KC_END:  snprintf(out, len, "END "); return;
-        case KC_PGUP: snprintf(out, len, "PGU "); return;
-        case KC_PGDN: snprintf(out, len, "PGD "); return;
-        case KC_MPLY: snprintf(out, len, "PLY "); return;
-        case KC_MNXT: snprintf(out, len, "NXT "); return;
-        case KC_MPRV: snprintf(out, len, "PRV "); return;
-        case QK_BOOT: snprintf(out, len, "RST "); return;
-        default:      snprintf(out, len, "%-4s", key_labels[top][row][col]); return;
-    }
-}
-
 static void record_key_feedback(uint8_t row, uint8_t col) {
     if (row < 4 && col < 6) {
         uint8_t top = get_highest_layer(layer_state);
         if (top > FN) top = BASE;
-        uint16_t kc = dynamic_keymap_get_keycode(top, row, col);
-        format_keycode_label(kc, top, row, col, last_key_label, sizeof(last_key_label));
+        snprintf(last_key_label, sizeof(last_key_label), "%-4s", key_labels[top][row][col]);
         last_key_at = timer_read32();
         last_key_seq++;
     }
@@ -315,19 +202,19 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                 queue_command('B');
                 exit_thumb = true;
                 stop_music_volume_hold();
-                local_layers &= ~(1U << SYMBOLS);
+                local_sym = false;
                 layer_off(SYMBOLS);
             } else {
-                local_layers |= (1U << SYMBOLS);
+                local_sym = true;
                 layer_on(SYMBOLS);
             }
         } else {
             if (exit_thumb) {
                 exit_thumb = false;
             } else {
-                local_layers &= ~(1U << SYMBOLS);
+                local_sym = false;
                 layer_off(SYMBOLS);
-                if (!thumb_interrupted && timer_elapsed32(thumb_started) < get_tapping_term(keycode, record)) {
+                if (!thumb_interrupted && timer_elapsed32(thumb_started) < TAPPING_TERM) {
                     tap_code(KC_TAB);
                 }
             }
@@ -337,21 +224,10 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         return false;
     }
 
-    if (IS_QK_MOMENTARY(keycode)) {
-        uint8_t l = QK_MOMENTARY_GET_LAYER(keycode);
-        if (l < 4) {
-            if (pressed) local_layers |= (1U << l);
-            else local_layers &= ~(1U << l);
-        }
-    } else if (IS_QK_LAYER_TAP(keycode) && record->tap.count == 0) {
-        uint8_t l = QK_LAYER_TAP_GET_LAYER(keycode);
-        if (l < 4) {
-            if (pressed) local_layers |= (1U << l);
-            else local_layers &= ~(1U << l);
-        }
-    } else if (IS_QK_TOGGLE_LAYER(keycode) && pressed) {
-        uint8_t l = QK_TOGGLE_LAYER_GET_LAYER(keycode);
-        if (l < 4) local_layers ^= (1U << l);
+    if (keycode == LT(NAV, KC_TAB) && record->tap.count == 0) {
+        local_nav = pressed;
+    } else if (keycode == MO(FN)) {
+        local_fn = pressed;
     }
 
     if (!pressed) {
@@ -453,7 +329,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
             return false;
         }
     }
-    if (pressed && remote_oneshot && !IS_QK_MOMENTARY(keycode) && !IS_QK_LAYER_TAP(keycode)) {
+    if (pressed && remote_oneshot && keycode != LT(NAV, KC_TAB) && keycode != MO(FN)) {
         key_consumed_dirty = true;
     }
 
@@ -490,98 +366,8 @@ static char artist[16] = "               ";
 static uint32_t last_update, position_s, duration_s;
 static bool has_media, playing;
 
-static void handle_studio_packet(const uint8_t *data) {
-    uint8_t cmd = data[1];
-    uint8_t seq = data[2];
-    uint8_t rsp[32] = {0};
-    rsp[0] = STUDIO_RSP_MAGIC;
-    rsp[1] = cmd;
-    rsp[2] = seq;
-
-    switch (cmd) {
-        case CMD_GET_INFO:
-            rsp[3] = 0; // 0 = left half
-            rsp[4] = MATRIX_ROWS;
-            rsp[5] = MATRIX_COLS;
-            rsp[6] = DYNAMIC_KEYMAP_LAYER_COUNT;
-            rsp[7] = 3; // Studio protocol v3
-            rsp[8] = (uint8_t)layer_state & 0x0F;
-            rsp[9] = 0x04; // bit 2 = OLED
-            break;
-        case CMD_GET_LAYER: {
-            uint8_t layer = data[3];
-            uint8_t chunk = data[4];
-            uint8_t start = (chunk == 0) ? 0 : 12;
-            uint8_t total = MATRIX_ROWS * MATRIX_COLS;
-            uint8_t count = 0;
-            rsp[3] = layer;
-            rsp[4] = chunk;
-            if (layer < DYNAMIC_KEYMAP_LAYER_COUNT && start < total) {
-                for (uint8_t i = 0; i < 12 && (start + i) < total; i++) {
-                    uint8_t  pos = start + i;
-                    uint16_t kc  = dynamic_keymap_get_keycode(layer, pos / MATRIX_COLS, pos % MATRIX_COLS);
-                    rsp[6 + i * 2]     = (uint8_t)(kc & 0xFF);
-                    rsp[6 + i * 2 + 1] = (uint8_t)(kc >> 8);
-                    count++;
-                }
-            }
-            rsp[5] = count;
-            break;
-        }
-        case CMD_SET_KEY: {
-            uint8_t  layer = data[3];
-            uint8_t  row   = data[4];
-            uint8_t  col   = data[5];
-            uint16_t kc    = (uint16_t)data[6] | ((uint16_t)data[7] << 8);
-            if (layer < DYNAMIC_KEYMAP_LAYER_COUNT && row < MATRIX_ROWS && col < MATRIX_COLS) {
-                dynamic_keymap_set_keycode(layer, row, col, kc);
-                rsp[3] = 1;
-            }
-            rsp[4] = layer;
-            rsp[5] = row;
-            rsp[6] = col;
-            rsp[7] = (uint8_t)(kc & 0xFF);
-            rsp[8] = (uint8_t)(kc >> 8);
-            break;
-        }
-        case CMD_GET_CFG:
-            rsp[3] = sizeof(studio_cfg_t);
-            memcpy(&rsp[4], &studio_cfg, sizeof(studio_cfg_t));
-            break;
-        case CMD_SET_CFG:
-            if (data[3] == sizeof(studio_cfg_t)) {
-                memcpy(&studio_cfg, &data[4], sizeof(studio_cfg_t));
-                sanitize_studio_cfg(&studio_cfg);
-                eeconfig_update_user_datablock(&studio_cfg, 0, sizeof(studio_cfg));
-                last_sent_sync = 0xFF;
-                sync_dirty     = true;
-                layer_state_set((layer_state_t)compute_combined_layers());
-                rsp[3] = 1;
-            }
-            break;
-        case CMD_RESET_DEFAULTS:
-            fill_default_studio_cfg(&studio_cfg);
-            eeconfig_update_user_datablock(&studio_cfg, 0, sizeof(studio_cfg));
-            dynamic_keymap_reset();
-            local_layers   = 0;
-            last_sent_sync = 0xFF;
-            sync_dirty     = true;
-            layer_state_set((layer_state_t)compute_combined_layers());
-            rsp[3] = 1;
-            break;
-        default:
-            rsp[3] = 0;
-            break;
-    }
-    queue_studio_reply(rsp);
-}
-
 void raw_hid_receive(uint8_t *data, uint8_t length) {
     if (length != 32) return;
-    if (data[0] == STUDIO_REQ_MAGIC) {
-        handle_studio_packet(data);
-        return;
-    }
     if (data[0] == 'S') {
         for (uint8_t i = 0; i < 15; i++) {
             track[i] = data[1 + i] >= 32 && data[1 + i] <= 126 ? data[1 + i] : ' ';
@@ -641,13 +427,7 @@ void raw_hid_receive(uint8_t *data, uint8_t length) {
 void housekeeping_task_user(void) {
     if (!usb_ready) return;
 
-    while (studio_tx_count > 0) {
-        raw_hid_send(studio_tx_ring[studio_tx_head], 32);
-        studio_tx_head = (studio_tx_head + 1) % STUDIO_TX_SLOTS;
-        studio_tx_count--;
-    }
-
-    if (sync_dirty && (studio_cfg.flags & STUDIO_FLAG_SYNC_EN)) {
+    if (sync_dirty) {
         sync_dirty = false;
         uint8_t payload = get_sync_payload();
         if (payload != last_sent_sync) {
@@ -658,7 +438,7 @@ void housekeeping_task_user(void) {
             raw_hid_send(report, 32);
         }
     }
-    if (key_consumed_dirty && (studio_cfg.flags & STUDIO_FLAG_SYNC_EN)) {
+    if (key_consumed_dirty) {
         key_consumed_dirty = false;
         uint8_t report[32] = {0};
         report[0] = 'K';
@@ -812,18 +592,6 @@ static void draw_player(void) {
 }
 
 bool oled_task_user(void) {
-    static bool prev_oled_en = true;
-    bool oled_en = (studio_cfg.flags & STUDIO_FLAG_OLED_EN) != 0;
-    if (oled_en != prev_oled_en) {
-        prev_oled_en = oled_en;
-        if (!oled_en) {
-            oled_clear();
-            oled_off();
-            return false;
-        }
-        oled_on();
-    }
-    if (!oled_en) return false;
     if (has_media && timer_elapsed32(last_update) > 10000) has_media = false;
     uint32_t keys = 0;
     for (uint8_t row = 0; row < 4; row++) {

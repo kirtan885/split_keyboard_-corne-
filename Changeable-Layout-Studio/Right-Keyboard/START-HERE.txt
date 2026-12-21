@@ -1,0 +1,61 @@
+KIRTAN RIGHT CORNE - STANDALONE USB (YD-RP2040)
+================================================
+
+Works independently over a second USB cable alongside Kirtan-Queue-Test on the
+left half (no TRRS/wire between halves).
+
+BOARD & WIRING (verified on physical right half)
+- Target: Probots YD-RP2040 (RP2040_FLASH_GENERIC_03H, RGB LED on GP23)
+- Rows: GP6, GP7, GP8, GP9
+- Cols (left-to-right physical order): GP10, GP11, GP12, GP15, GP14, GP13
+- Diode direction: COL2ROW
+- Analog Thumbstick Mouse (3.3 V only, VREF linked to 3V3):
+  - VCC -> 3V3 (pin 36, NEVER 5 V!)
+  - GND -> GND (pin 33 / 38)
+  - VRX -> GP26 (ADC0, pin 31 — calibrated 1018/512/5, X inverted for +X right)
+  - VRY -> GP27 (ADC1, pin 32 — calibrated 5/502/1018)
+  - SW  -> GP28 (pin 34 — Mouse Left Click, 20 ms debounce)
+  - Deadzone: +/-14 counts; first ADC sample discarded after mux switch, 4x average
+
+FLASHING & LAYER SYNC (BOTH HALVES)
+1. Unplug the other half while flashing so only one board is in BOOT mode.
+2. Flash kirtan_rightcorne_default.uf2 onto the right board (RPI-RP2).
+3. Flash Kirtan-Queue-Test\left-queue-test.uf2 onto the left board (RPI-RP2).
+   (Both boards must be updated so Raw HID layer sync works.)
+4. Plug both boards into separate USB ports on your laptop.
+5. Double-click START-SPLIT-SYNC.bat (runs silently in background & auto-starts
+   on Windows login) so Layer 1 (Symbols), Layer 2 (Nav), and FN sync live
+   between left and right halves with no wire between them!
+6. Move the right thumbstick to control the mouse cursor; press the stick (SW)
+   for Mouse Left Click (hold SW while tilting to drag).
+
+RIGHT-HALF LAYOUT (from uploaded Corne map)
+- Layer 0 (BASE):
+  Row 0: Y  U  I  O  P  Backspace
+  Row 1: H  J  K  L  ;  '
+  Row 2: N  M  ,  .  /  hold FN (MO)
+  Thumb: Space | Backspace | Shift (hold)
+  Combo: J + K = Esc
+  (Layer 1 SYMBOLS and Layer 2 NAV are held from the left half and synced
+  automatically over Raw HID while START-SPLIT-SYNC.bat is running.)
+- Layer 1 (SYMBOLS - hold Layer 1 thumb on left half):
+  Row 0: ^  &  *  (  )  -
+  Row 1: 6  7  8  9  0  -
+  Row 2: }  ]  >  +  -  `
+  Thumb: _  |  Backspace  |  :
+- Layer 2 (NAV - hold Tab on left half):
+  Row 0: -  -  -  -  -  Delete
+  Row 1: Left  Down  Up  Right  Menu  -
+- Layer 3 (FN - hold outer-bottom FN key, or hold SYMBOLS + NAV together):
+  Row 0: F6  F7  F8  F9  F10  -
+  Row 1: F12 Vol- Mute Vol+ -  -
+  Row 2: m0 (Win+PrtSc)  m1 (Win+Shift+S)  m2 (PrtSc)
+
+RGB STATUS (GP23)
+- Dim Blue: BASE | Cyan: SYMBOLS | Amber: NAV | Purple: FN | Green: key held
+
+REBUILD IN QMK MSYS
+1. Copy keyboards/kirtan/rightcorne to D:\Keyboard {handwires}\qmk_firmware\keyboards\kirtan\rightcorne
+2. Run:
+   qmk compile -kb kirtan/rightcorne -km default
+   qmk compile -kb kirtan/rightcorne -km test

@@ -171,10 +171,11 @@
   .corne-grid {
     display: grid;
     grid-template-columns: repeat(6, minmax(52px, 1fr));
-    gap: 7px;
+    gap: 8px 7px;
+    padding-top: 8px;
   }
   .keycap {
-    min-height: 52px;
+    min-height: 54px;
     padding: 4px;
     border-radius: 8px;
     background: var(--key);
@@ -189,17 +190,36 @@
     user-select: none;
     transition: transform .08s, border-color .12s, background .12s;
   }
+  .keycap.thumb-row { margin-top: 10px; border-color: #475569; background: #262c36; }
+  .keycap.layer-key { border-color: #38bdf8; }
   .keycap:hover { background: var(--key-hover); border-color: #6b7280; }
   .keycap.selected {
     background: var(--key-selected);
     border-color: var(--accent-2);
     box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.35);
   }
-  .keycap.trns { opacity: 0.58; border-style: dashed; }
+  .keycap.trns { opacity: 0.72; border-style: dashed; }
   .keycap .lbl { font-size: 12px; font-weight: 700; word-break: break-word; line-height: 1.15; }
   .keycap .sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
-  .keycap.selected .sub { color: #dbeafe; }
-  .spacer { min-height: 52px; }
+  .keycap .base-hint { font-size: 9px; color: #64748b; margin-top: 1px; }
+  .keycap.selected .sub, .keycap.selected .base-hint { color: #dbeafe; }
+  .hw-module {
+    grid-column: span 3;
+    margin-top: 10px;
+    min-height: 54px;
+    border-radius: 8px;
+    border: 1px dashed #334155;
+    background: rgba(15, 23, 42, 0.65);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 4px 8px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .hw-module strong { color: var(--accent-2); font-size: 11px; }
   .picker-cats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
   .cat-btn.active { background: var(--accent); border-color: #60a5fa; color: #fff; }
   .picker-grid {
@@ -369,6 +389,9 @@
           <option value="LT">LT(Layer, Tap Key)</option>
           <option value="MT">Mod-Tap (Hold Mod, Tap Key)</option>
           <option value="MOD">Mod + Key (Shortcut)</option>
+          <option value="MO">MO(Layer) Hold</option>
+          <option value="TG">TG(Layer) Toggle</option>
+          <option value="OSL">OSL(Layer) One-Shot</option>
           <option value="HEX">Raw QMK Hex (0x....)</option>
         </select>
         <select id="bldParam">
@@ -472,6 +495,41 @@
           <div class="rgb-item"><span>Key / Click</span><input id="col4" type="color" value="#00dc00"></div>
         </div>
         <button id="btnApplyRgb" class="primary" style="margin-top:14px;">Save RGB Settings</button>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>
+          <span>Left 128×64 OLED Screen Preview (I2CD0 · GP4/GP5)</span>
+          <select id="selOledScreen">
+            <option value="0">Layer 0 (BASE Map + HUD)</option>
+            <option value="1">Layer 1 (SYMBOLS Map + HUD)</option>
+            <option value="2">Layer 2 (Live NAV Key Grid)</option>
+            <option value="3">Layer 3 (Live FN Key Grid)</option>
+            <option value="4">Spotify Player Screen</option>
+          </select>
+        </h2>
+        <div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
+          <canvas id="oledPreview" width="256" height="128" style="background:#05080d; border:2px solid #334155; border-radius:10px;"></canvas>
+          <div class="muted" style="flex:1; min-width:210px;">
+            <p><strong>Live Dynamic OLED:</strong></p>
+            <p>• <strong>BASE / SYMBOLS:</strong> Key bitmap highlights active keys + live HUD (`C S A G`, `CAPS`, `>last_key`, WPM & bar).</p>
+            <p>• <strong>NAV / FN Grids:</strong> Automatically reads your customized EEPROM keymap and updates every key cell on the OLED.</p>
+            <p>• <strong>Spotify & Queue Mode:</strong> Hold <code>L1 / Tab</code>, tap <code>Tab</code> once + <code>Alt</code> twice, release thumb (use <code>spotify_bridge.py</code> or Android APK).</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Preserved Hardware & Firmware Defaults</h2>
+        <div class="muted" style="line-height:1.65;">
+          <div>• <strong>Matrices (COL2ROW):</strong> Left <code>GP6..9 × GP10..15</code> · Right <code>GP6..9 × GP10,11,12,15,14,13</code></div>
+          <div>• <strong>Thumbstick Mouse (3.3 V + VREF):</strong> <code>VRX GP26</code>, <code>VRY GP27</code>, <code>SW GP28</code> (left/right/middle click)</div>
+          <div>• <strong>Debounce & Timing:</strong> <code>DEBOUNCE 15 ms</code> · <code>TAP_CODE_DELAY 15 ms</code> · <code>QUICK_TAP_TERM 0 ms</code> · <code>COMBO_TERM 40 ms</code></div>
+          <div>• <strong>USB Sync Bridge:</strong> Raw HID <code>0xFF60:0x61</code> relays layers (`L`), one-shot consume (`K`), and resync (`R`) across USB ports</div>
+          <div>• <strong>Windows Key:</strong> Hold left middle thumb (<code>Win / Ent</code>) &gt; tapping term (`G` badge lights on OLED)</div>
+        </div>
       </div>
     </div>
   </div>
@@ -582,11 +640,96 @@ const KEYCODES = {
     [0x5221, "MO(1)", "Hold L1"], [0x5222, "MO(2)", "Hold L2"], [0x5223, "MO(3)", "Hold FN"],
     [0x5261, "TG(1)", "Toggle L1"], [0x5262, "TG(2)", "Toggle L2"], [0x5263, "TG(3)", "Toggle FN"],
     [0x5281, "OSL(1)", "1Shot L1"], [0x5283, "OSL(3)", "1Shot FN"], [0x52B2, "OSM(RSFT)", "1Shot Sft"],
-    [0x422B, "LT(2,TAB)", "Hold L2/Tab"], [0x422C, "LT(2,SPC)", "Hold L2/Spc"], [0x412A, "LT(1,BSPC)", "Hold L1/Bsp"],
-    [0x2828, "LGUI_T(ENT)", "Win/Ent"], [0x2129, "LCTL_T(ESC)", "Ctrl/Esc"],
-    [0x7E40, "SYM_THUMB", "Left SYM/Tab"], [0x7C00, "QK_BOOT", "Bootloader"]
+    [0x422B, "LT(2,TAB)", "L2 / Tab"], [0x422C, "LT(2,SPC)", "L2 / Spc"], [0x412A, "LT(1,BSPC)", "L1 / Bsp"],
+    [0x2828, "LGUI_T(ENT)", "Win / Ent"], [0x2129, "LCTL_T(ESC)", "Ctrl / Esc"],
+    [0x7E40, "SYM_THUMB", "L1 / Tab"], [0x7C00, "QK_BOOT", "Bootloader"]
   ]
 };
+
+// Exact default 4-layer matrices from Changeable-Layout-Studio leftqueue + rightcorne keymap.c
+const DEFAULT_KEYMAPS = {
+  left: [
+    // Layer 0: BASE
+    [
+      [0x0017, 0x0015, 0x0008, 0x001A, 0x0014, 0x422B],
+      [0x000A, 0x0009, 0x0007, 0x0016, 0x0004, 0x00E2],
+      [0x0005, 0x0019, 0x0006, 0x001B, 0x001D, 0x00E1],
+      [0x0000, 0x0000, 0x0000, 0x7E40, 0x2828, 0x00E0],
+    ],
+    // Layer 1: SYMBOLS
+    [
+      [0x0222, 0x0221, 0x0220, 0x021F, 0x021E, 0x0001],
+      [0x0022, 0x0021, 0x0020, 0x001F, 0x001E, 0x0001],
+      [0x022F, 0x002F, 0x0236, 0x0231, 0x002E, 0x0235],
+      [0x0000, 0x0000, 0x0000, 0x0001, 0x0001, 0x5223],
+    ],
+    // Layer 2: NAV
+    [
+      [0x004B, 0x0001, 0x0001, 0x0001, 0x0001, 0x0001],
+      [0x004E, 0x094F, 0x0950, 0x004D, 0x004A, 0x0001],
+      [0x0001, 0x0001, 0x0001, 0x0001, 0x0001, 0x0001],
+      [0x0000, 0x0000, 0x0000, 0x0028, 0x2129, 0x0001],
+    ],
+    // Layer 3: FN
+    [
+      [0x003E, 0x003D, 0x003C, 0x003B, 0x003A, 0x0001],
+      [0x0044, 0x00AB, 0x00AC, 0x00AE, 0x0001, 0x0001],
+      [0x0039, 0x0001, 0x0001, 0x0001, 0x0001, 0x7C00],
+      [0x0000, 0x0000, 0x0000, 0x0001, 0x0001, 0x0001],
+    ],
+  ],
+  right: [
+    // Layer 0: BASE
+    [
+      [0x001C, 0x0018, 0x000C, 0x0012, 0x0013, 0x002A],
+      [0x000B, 0x000D, 0x000E, 0x000F, 0x0033, 0x0034],
+      [0x0011, 0x0010, 0x0036, 0x0037, 0x0038, 0x5223],
+      [0x0000, 0x0000, 0x0000, 0x002C, 0x002A, 0x00E5],
+    ],
+    // Layer 1: SYMBOLS
+    [
+      [0x0223, 0x0224, 0x0225, 0x0226, 0x0227, 0x0001],
+      [0x0023, 0x0024, 0x0025, 0x0026, 0x0027, 0x0001],
+      [0x0230, 0x0030, 0x0237, 0x022E, 0x002D, 0x0035],
+      [0x0000, 0x0000, 0x0000, 0x022D, 0x0001, 0x0233],
+    ],
+    // Layer 2: NAV
+    [
+      [0x0001, 0x0001, 0x0001, 0x0001, 0x0001, 0x004C],
+      [0x0050, 0x0051, 0x0052, 0x004F, 0x0065, 0x0001],
+      [0x0001, 0x0001, 0x0001, 0x0001, 0x0001, 0x0001],
+      [0x0000, 0x0000, 0x0000, 0x0001, 0x0001, 0x0001],
+    ],
+    // Layer 3: FN
+    [
+      [0x003F, 0x0040, 0x0041, 0x0042, 0x0043, 0x0001],
+      [0x0045, 0x00AA, 0x00A8, 0x00A9, 0x0001, 0x0001],
+      [0x0846, 0x0A16, 0x0046, 0x0001, 0x0001, 0x0001],
+      [0x0000, 0x0000, 0x0000, 0x0001, 0x0001, 0x0001],
+    ],
+  ],
+};
+
+const DEFAULT_CFG = {
+  tapping_term: 200,
+  mouse_speed_pct: 100,
+  joy_x_center: 512,
+  joy_y_center: 502,
+  sync_enabled: true,
+  combo_enabled: true,
+  joy_invert_x: true,
+  joy_invert_y: false,
+  rgb_enabled: true,
+  oled_enabled: true,
+  mouse_curve: 0,
+  joy_deadzone: 14,
+  joy_throttle_ms: 8,
+  joy_click_btn: 0,
+  rgb_brightness: 12,
+  rgb_colors: ["#0000c8", "#00c8c8", "#c88c00", "#c800c8", "#00dc00"],
+};
+
+const cloneLayers = layers => layers.map(l => l.map(r => r.slice()));
 
 const CODE_TO_INFO = new Map();
 const NAME_TO_CODE = new Map();
@@ -599,6 +742,17 @@ for (const list of Object.values(KEYCODES)) {
 
 function formatKeycode(kc) {
   if (CODE_TO_INFO.has(kc)) return CODE_TO_INFO.get(kc);
+  if (kc >= 0x0100 && kc <= 0x1FFF) {
+    const mods = (kc >> 8) & 0x1F, base = kc & 0xFF;
+    const parts = [];
+    if (mods & 1) parts.push("C");
+    if (mods & 2) parts.push("S");
+    if (mods & 4) parts.push("A");
+    if (mods & 8) parts.push("G");
+    const t = CODE_TO_INFO.get(base)?.shortLabel || ("0x" + base.toString(16));
+    const p = parts.join("+");
+    return { name: `${p}(${t})`, shortLabel: `${p}+${t}` };
+  }
   if (kc >= 0x4000 && kc <= 0x4FFF) {
     const l = (kc >> 8) & 0xF, tap = kc & 0xFF;
     const t = CODE_TO_INFO.get(tap)?.shortLabel || ("0x" + tap.toString(16));
@@ -611,6 +765,8 @@ function formatKeycode(kc) {
     return { name: `MT(${modNames[m]||m},${t})`, shortLabel: `${modNames[m]||"M"}/${t}` };
   }
   if (kc >= 0x5220 && kc <= 0x523F) return { name: `MO(${kc & 0x1F})`, shortLabel: `Hold L${kc & 0x1F}` };
+  if (kc >= 0x5260 && kc <= 0x527F) return { name: `TG(${kc & 0x1F})`, shortLabel: `Tog L${kc & 0x1F}` };
+  if (kc >= 0x5280 && kc <= 0x529F) return { name: `OSL(${kc & 0x1F})`, shortLabel: `1Shot L${kc & 0x1F}` };
   return { name: "0x" + kc.toString(16).padStart(4, "0").toUpperCase(), shortLabel: "0x" + kc.toString(16).toUpperCase() };
 }
 
@@ -619,11 +775,15 @@ const state = {
   webhid: { left: null, right: null, seq: 1, pending: new Map() },
   activeLayer: 0,
   selected: { side: "right", row: 3, col: 3 },
+  syncedSides: { left: false, right: false },
   keymaps: {
-    left: Array.from({length: 4}, () => Array.from({length: 4}, () => Array(6).fill(0))),
-    right: Array.from({length: 4}, () => Array.from({length: 4}, () => Array(6).fill(0))),
+    left: cloneLayers(DEFAULT_KEYMAPS.left),
+    right: cloneLayers(DEFAULT_KEYMAPS.right),
   },
-  configs: { left: null, right: null },
+  configs: {
+    left: Object.assign({}, DEFAULT_CFG),
+    right: Object.assign({}, DEFAULT_CFG),
+  },
   pollLive: true,
 };
 
@@ -780,39 +940,148 @@ async function writeConfig(side, patch) {
 }
 
 // ---------- UI Rendering ----------
+// Subtle Corne column stagger (visual slots left->right on each half)
+const STAGGER_PX = {
+  left:  [8, 4, -2, -6, -3, 0],
+  right: [0, -3, -6, -2, 4, 8],
+};
+
+function makeKeyTile(side, r, c, visIdx, mat, baseMat) {
+  const kc = mat[r][c] ?? 0;
+  const info = formatKeycode(kc);
+  const isThumb = r === 3;
+  const isLayerKey = kc === 0x7E40 || (kc >= 0x4000 && kc <= 0x4FFF) || (kc >= 0x5220 && kc <= 0x529F);
+  const btn = document.createElement("div");
+  btn.className = "keycap"
+    + (isThumb ? " thumb-row" : "")
+    + (isLayerKey ? " layer-key" : "")
+    + (kc === 1 ? " trns" : "")
+    + (state.selected.side === side && state.selected.row === r && state.selected.col === c ? " selected" : "");
+  if (!isThumb) {
+    btn.style.transform = `translateY(${STAGGER_PX[side][visIdx]}px)`;
+  }
+  const baseHint = (state.activeLayer > 0 && kc === 1)
+    ? `<span class="base-hint">${formatKeycode(baseMat[r][c] ?? 0).shortLabel}</span>`
+    : "";
+  btn.innerHTML = `<span class="lbl">${info.shortLabel}</span><span class="sub">${info.name}</span>${baseHint}`;
+  btn.onclick = () => {
+    state.selected = { side, row: r, col: c };
+    renderKeyboards();
+    updateSelectionSummary();
+  };
+  return btn;
+}
+
+function updateSelectionSummary() {
+  const syncNote = state.syncedSides[state.selected.side] ? "EEPROM Live" : "Default Preview (flash Studio UF2 once)";
+  document.getElementById("pickerTarget").textContent =
+    `→ ${state.selected.side.toUpperCase()} Layer ${state.activeLayer} [row ${state.selected.row}, col ${state.selected.col}] · ${syncNote}`;
+}
+
 function renderSideGrid(side) {
   const host = document.getElementById(side === "left" ? "leftGrid" : "rightGrid");
   host.innerHTML = "";
   const mat = state.keymaps[side][state.activeLayer];
-  const colsOrder = side === "left" ? [5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5];
+  const baseMat = state.keymaps[side][0];
+  const alphaCols = side === "left" ? [5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5];
 
-  for (let r = 0; r < 4; r++) {
-    for (const c of colsOrder) {
-      if (r === 3 && c < 3) {
-        const sp = document.createElement("div");
-        sp.className = "spacer";
-        host.appendChild(sp);
-        continue;
-      }
-      const kc = mat[r][c] || 0;
-      const info = formatKeycode(kc);
-      const btn = document.createElement("div");
-      btn.className = "keycap" + (kc === 1 ? " trns" : "") + (state.selected.side === side && state.selected.row === r && state.selected.col === c ? " selected" : "");
-      btn.innerHTML = `<span class="lbl">${info.shortLabel}</span><span class="sub">${info.name}</span>`;
-      btn.onclick = () => {
-        state.selected = { side, row: r, col: c };
-        renderKeyboards();
-        document.getElementById("pickerTarget").textContent = `→ ${side.toUpperCase()} Layer ${state.activeLayer} [row ${r}, col ${c}]`;
-      };
-      host.appendChild(btn);
-    }
+  // Rows 0..2: full 6-column physical Corne staggered layout
+  for (let r = 0; r < 3; r++) {
+    alphaCols.forEach((c, visIdx) => {
+      host.appendChild(makeKeyTile(side, r, c, visIdx, mat, baseMat));
+    });
   }
+
+  // Row 3: split Corne inner thumb clusters facing center
+  // Left thumbs left->right: [OLED badge] + col5 (Ctrl), col4 (Win/Ent), col3 (L1/Tab)
+  // Right thumbs left->right: col3 (Space), col4 (Bksp), col5 (RShift) + [Joystick/Combo badge]
+  const hw = document.createElement("div");
+  hw.className = "hw-module";
+  if (side === "left") {
+    hw.innerHTML = `<strong>128×64 OLED</strong><span>Spotify · Layer Grid · WPM</span>`;
+    host.appendChild(hw);
+    [5, 4, 3].forEach((c, idx) => host.appendChild(makeKeyTile(side, 3, c, 3 + idx, mat, baseMat)));
+  } else {
+    [3, 4, 5].forEach((c, idx) => host.appendChild(makeKeyTile(side, 3, c, idx, mat, baseMat)));
+    hw.innerHTML = `<strong>Analog Stick Mouse</strong><span>GP26/27 · Press SW · J+K=Esc</span>`;
+    host.appendChild(hw);
+  }
+}
+
+function renderOledPreview() {
+  const cvs = document.getElementById("oledPreview");
+  if (!cvs) return;
+  const ctx = cvs.getContext("2d");
+  const mode = Number(document.getElementById("selOledScreen")?.value || 0);
+  const oledOn = document.getElementById("chkOled")?.checked !== false;
+  ctx.fillStyle = "#05080d";
+  ctx.fillRect(0, 0, cvs.width, cvs.height);
+  if (!oledOn) {
+    ctx.fillStyle = "#475569";
+    ctx.font = "bold 13px monospace";
+    ctx.fillText("OLED DISPLAY OFF (EEPROM)", 26, 68);
+    return;
+  }
+
+  const fg = "#38bdf8";
+  ctx.fillStyle = fg;
+  ctx.font = "11px monospace";
+  const twoChar = kc => {
+    if (!kc || kc === 1) return "--";
+    const s = formatKeycode(kc).shortLabel.replace("Hold ", "").replace("← ", "←").replace("↓ ", "↓").replace("↑ ", "↑").replace("→ ", "→");
+    return s.slice(0, 2).padEnd(2, " ");
+  };
+
+  if (mode === 4) {
+    ctx.fillText("SPOTIFY   PLAY", 8, 18);
+    ctx.fillText("Track Name...", 16, 46);
+    ctx.fillText("Artist Name", 16, 64);
+    ctx.strokeStyle = fg;
+    ctx.strokeRect(10, 80, 236, 10);
+    ctx.fillRect(12, 82, 118, 6);
+    ctx.fillText("1:12 / 3:04   C:PAUSE", 10, 114);
+    return;
+  }
+
+  if (mode === 2 || mode === 3) {
+    const mat = state.keymaps.left[mode];
+    const base = state.keymaps.left[0];
+    ctx.fillText(`${mode === 2 ? "NAV " : "FN  "} C S A G       W 42`, 8, 14);
+    ctx.fillText("--------------------", 8, 28);
+    for (let r = 0; r < 3; r++) {
+      const cells = [5, 4, 3, 2, 1, 0].map(c => twoChar(mat[r][c]));
+      ctx.fillText(" " + cells.join(" "), 8, 44 + r * 14);
+    }
+    ctx.fillText("--------------------", 8, 86);
+    const th = [5, 4, 3].map(c => twoChar(mat[3][c] === 1 ? base[3][c] : mat[3][c]));
+    ctx.fillText(" THUMB: " + th.join(" "), 8, 102);
+    ctx.fillText(" KEY:IDLE    WPM: 42", 8, 118);
+    return;
+  }
+
+  const mat = state.keymaps.left[mode];
+  ctx.strokeStyle = "#1e3a5f";
+  for (let r = 0; r < 3; r++) {
+    [5, 4, 3, 2, 1, 0].forEach((c, i) => {
+      const x = 6 + i * 41, y = 4 + r * 28;
+      ctx.strokeRect(x, y, 37, 23);
+      ctx.fillText(twoChar(mat[r][c]), x + 10, y + 15);
+    });
+  }
+  [5, 4, 3].forEach((c, i) => {
+    const x = 129 + i * 41, y = 92;
+    ctx.strokeRect(x, y, 37, 28);
+    ctx.fillText(twoChar(mat[3][c]), x + 10, y + 18);
+  });
+  ctx.fillText(mode === 1 ? "SYMB C S A G" : "BASE C S A G", 6, 102);
+  ctx.fillText(">IDLE   W 42", 6, 118);
 }
 
 function renderKeyboards() {
   renderSideGrid("left");
   renderSideGrid("right");
-  document.getElementById("pickerTarget").textContent = `→ ${state.selected.side.toUpperCase()} Layer ${state.activeLayer} [row ${state.selected.row}, col ${state.selected.col}]`;
+  updateSelectionSummary();
+  renderOledPreview();
 }
 
 let activeCat = Object.keys(KEYCODES)[0];
@@ -868,6 +1137,7 @@ function applyCfgToForm() {
     document.getElementById("chkSync").checked = l.sync_enabled;
     document.getElementById("chkOled").checked = l.oled_enabled;
   }
+  renderOledPreview();
 }
 
 function drawJoystickCanvas(rawX, rawY, sw) {
@@ -912,19 +1182,24 @@ async function syncAll() {
     const st = await fetchStatus();
     setPill("bridgeBadge", "ok", state.mode === "http" ? "API: 127.0.0.1:8765" : "Mode: Direct WebHID");
     updateSideBadges(st);
-    if (st.left.connected && st.left.studio_ready !== false) await loadSideData("left");
-    if (st.right.connected && st.right.studio_ready !== false) await loadSideData("right");
+    state.syncedSides.left = Boolean(st.left.connected && st.left.studio_ready !== false);
+    state.syncedSides.right = Boolean(st.right.connected && st.right.studio_ready !== false);
+    if (state.syncedSides.left) await loadSideData("left");
+    if (state.syncedSides.right) await loadSideData("right");
     renderKeyboards();
     applyCfgToForm();
     if (st.right.joystick) drawJoystickCanvas(st.right.joystick.raw_x, st.right.joystick.raw_y, st.right.joystick.sw);
     if ((st.left.connected && st.left.studio_ready === false) || (st.right.connected && st.right.studio_ready === false)) {
-      toast("Board connected — flash latest With-Joystick UF2 once for live editing", true);
-    } else {
-      toast("Synced from keyboards");
+      toast("Board connected — flash Changeable-Layout-Studio UF2 once for live editing", true);
+    } else if (state.syncedSides.left || state.syncedSides.right) {
+      toast("Synced live from keyboards");
     }
   } catch (e) {
+    state.syncedSides.left = false;
+    state.syncedSides.right = false;
     setPill("bridgeBadge", "err", "API: Bridge Offline");
-    toast("Start START-SPLIT-SYNC.bat or click Connect USB Direct", true);
+    renderKeyboards();
+    toast("Bridge offline — showing default most-recent Corne layout", true);
   }
 }
 
@@ -988,6 +1263,12 @@ document.getElementById("btnApplyBuilder").onclick = () => {
   let kc = 0;
   if (type === "HEX") {
     kc = parseInt(rawTxt, 16);
+  } else if (type === "MO") {
+    kc = 0x5220 | (p & 0x1F);
+  } else if (type === "TG") {
+    kc = 0x5260 | (p & 0x1F);
+  } else if (type === "OSL") {
+    kc = 0x5280 | (p & 0x1F);
   } else {
     const tap = rawTxt.startsWith("0X") ? parseInt(rawTxt, 16) : (NAME_TO_CODE.get(rawTxt) ?? NAME_TO_CODE.get("KC_" + rawTxt));
     if (tap === undefined || Number.isNaN(tap)) { toast(`Unknown key: ${rawTxt}`, true); return; }
@@ -1009,6 +1290,9 @@ document.getElementById("btnApplyBuilder").onclick = () => {
     if (id === "rngBright") document.getElementById("valBright").textContent = `${v}%`;
   };
 });
+
+document.getElementById("selOledScreen")?.addEventListener("change", renderOledPreview);
+document.getElementById("chkOled")?.addEventListener("change", renderOledPreview);
 
 document.getElementById("btnApplyMouse").onclick = async () => {
   try {
@@ -1071,7 +1355,21 @@ document.getElementById("btnApplyRgb").onclick = async () => {
 };
 
 document.getElementById("btnExport").onclick = async () => {
-  const bundle = state.mode === "http" ? await apiFetch("/api/export") : { version: 3, halves: { left: { config: state.configs.left, layers: state.keymaps.left }, right: { config: state.configs.right, layers: state.keymaps.right } } };
+  let bundle;
+  try {
+    bundle = state.mode === "http" ? await apiFetch("/api/export") : null;
+  } catch {
+    bundle = null;
+  }
+  if (!bundle || !Object.keys(bundle.halves || {}).length) {
+    bundle = {
+      version: 3,
+      halves: {
+        left: { config: state.configs.left, layers: state.keymaps.left },
+        right: { config: state.configs.right, layers: state.keymaps.right },
+      },
+    };
+  }
   const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -1135,6 +1433,7 @@ document.getElementById("btnResetBoth").onclick = () => resetSide("both");
 
 renderPicker();
 renderKeyboards();
+applyCfgToForm();
 drawJoystickCanvas(512, 502, false);
 syncAll();
 </script>

@@ -1,16 +1,10 @@
-"""Sync QMK layers/one-shot state via Raw HID and serve Keyboard Studio REST API."""
+"""Sync QMK layers and one-shot state between Kirtan's standalone USB halves via Raw HID."""
 import ctypes
 from ctypes import wintypes
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import json
 import logging
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-import queue
-import struct
-import threading
 import time
-from urllib.parse import urlparse
 
 import hid
 
@@ -19,28 +13,6 @@ LEFT_PID = 0x4B36
 RIGHT_PID = 0x4B38
 USAGE_PAGE = 0xFF60
 USAGE = 0x61
-API_HOST = "127.0.0.1"
-API_PORT = 8765
-
-STUDIO_REQ_MAGIC = 0xAA
-STUDIO_RSP_MAGIC = 0xAB
-CMD_GET_INFO = 0x01
-CMD_GET_LAYER = 0x02
-CMD_SET_KEY = 0x03
-CMD_GET_CFG = 0x04
-CMD_SET_CFG = 0x05
-CMD_CAL_JOYSTICK = 0x06
-CMD_RESET_DEFAULTS = 0x07
-
-FLAG_SYNC_EN = 1 << 0
-FLAG_COMBO_EN = 1 << 1
-FLAG_INV_X = 1 << 2
-FLAG_INV_Y = 1 << 3
-FLAG_RGB_EN = 1 << 4
-FLAG_OLED_EN = 1 << 5
-CURVE_SHIFT = 6
-
-CFG_STRUCT = struct.Struct("<HHHHBBBBB15s")
 
 LOGGER = logging.getLogger("split_sync")
 
@@ -88,538 +60,101 @@ def close_quietly(dev):
             pass
 
 
-def rgb_to_hex(r, g, b):
-    return f"#{r:02x}{g:02x}{b:02x}"
-
-
-def hex_to_rgb(value, fallback=(0, 0, 200)):
-    if isinstance(value, (list, tuple)) and len(value) == 3:
-        return tuple(max(0, min(255, int(c))) for c in value)
-    if isinstance(value, str):
-        s = value.strip().lstrip("#")
-        if len(s) == 6:
-            try:
-                return int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
-            except ValueError:
-                pass
-    return fallback
-
-
-def unpack_cfg(raw_bytes):
-    (
-        tapping_term,
-        mouse_speed_pct,
-        joy_x_center,
-        joy_y_center,
-        flags,
-        joy_deadzone,
-        joy_throttle_ms,
-        joy_click_btn,
-        rgb_brightness,
-        rgb_blob,
-    ) = CFG_STRUCT.unpack(raw_bytes[:28])
-    colors = [
-        rgb_to_hex(rgb_blob[i * 3], rgb_blob[i * 3 + 1], rgb_blob[i * 3 + 2])
-        for i in range(5)
-    ]
-    return {
-        "tapping_term": tapping_term,
-        "mouse_speed_pct": mouse_speed_pct,
-        "joy_x_center": joy_x_center,
-        "joy_y_center": joy_y_center,
-        "sync_enabled": bool(flags & FLAG_SYNC_EN),
-        "combo_enabled": bool(flags & FLAG_COMBO_EN),
-        "joy_invert_x": bool(flags & FLAG_INV_X),
-        "joy_invert_y": bool(flags & FLAG_INV_Y),
-        "rgb_enabled": bool(flags & FLAG_RGB_EN),
-        "oled_enabled": bool(flags & FLAG_OLED_EN),
-        "mouse_curve": (flags >> CURVE_SHIFT) & 0x03,
-        "joy_deadzone": joy_deadzone,
-        "joy_throttle_ms": joy_throttle_ms,
-        "joy_click_btn": joy_click_btn,
-        "rgb_brightness": rgb_brightness,
-        "rgb_colors": colors,
-    }
-
-
-def pack_cfg(cfg):
-    flags = 0
-    if cfg.get("sync_enabled", True):
-        flags |= FLAG_SYNC_EN
-    if cfg.get("combo_enabled", True):
-        flags |= FLAG_COMBO_EN
-    if cfg.get("joy_invert_x", True):
-        flags |= FLAG_INV_X
-    if cfg.get("joy_invert_y", False):
-        flags |= FLAG_INV_Y
-    if cfg.get("rgb_enabled", True):
-        flags |= FLAG_RGB_EN
-    if cfg.get("oled_enabled", True):
-        flags |= FLAG_OLED_EN
-    flags |= (int(cfg.get("mouse_curve", 0)) & 0x03) << CURVE_SHIFT
-
-    colors = cfg.get("rgb_colors") or ["#0000c8", "#00c8c8", "#c88c00", "#c800c8", "#00dc00"]
-    rgb_bytes = bytearray()
-    for i in range(5):
-        c = hex_to_rgb(colors[i] if i < len(colors) else "#0000c8")
-        rgb_bytes.extend(c)
-
-    return CFG_STRUCT.pack(
-        max(50, min(600, int(cfg.get("tapping_term", 200)))),
-        max(10, min(400, int(cfg.get("mouse_speed_pct", 100)))),
-        max(0, min(1023, int(cfg.get("joy_x_center", 512)))),
-        max(0, min(1023, int(cfg.get("joy_y_center", 502)))),
-        flags,
-        max(2, min(80, int(cfg.get("joy_deadzone", 14)))),
-        max(2, min(30, int(cfg.get("joy_throttle_ms", 8)))),
-        max(0, min(3, int(cfg.get("joy_click_btn", 0)))),
-        max(0, min(100, int(cfg.get("rgb_brightness", 12)))),
-        bytes(rgb_bytes[:15]),
-    )
-
-
-class BridgeRuntime:
-    def __init__(self):
-        self.tx_queue = queue.Queue()
-        self.rpc_lock = threading.Lock()
-        self.pending = {}
-        self.seq_counter = 1
-        self.connected = {"left": False, "right": False}
-
-    def next_seq(self):
-        with self.rpc_lock:
-            seq = self.seq_counter
-            self.seq_counter = (self.seq_counter % 250) + 1
-            return seq
-
-    def call_rpc(self, side, cmd, payload=b"", timeout=0.6):
-        if side not in ("left", "right"):
-            raise ValueError("Invalid side; use 'left' or 'right'")
-        if not self.connected[side]:
-            raise ConnectionError(f"{side.title()} half is not connected")
-        seq = self.next_seq()
-        ev = threading.Event()
-        key = (side, cmd, seq)
-        with self.rpc_lock:
-            self.pending[key] = [ev, None]
-        pkt = bytes([STUDIO_REQ_MAGIC, cmd, seq]) + payload
-        self.tx_queue.put((side, pkt, key))
-        if not ev.wait(timeout):
-            with self.rpc_lock:
-                self.pending.pop(key, None)
-            raise TimeoutError(f"{side} half did not reply to command 0x{cmd:02X}")
-        with self.rpc_lock:
-            entry = self.pending.pop(key, None)
-        if entry is None or entry[1] is None:
-            raise OSError(f"{side} half disconnected during command 0x{cmd:02X}")
-        return entry[1]
-
-    def resolve_reply(self, side, raw):
-        if len(raw) < 3 or raw[0] != STUDIO_RSP_MAGIC:
-            return False
-        key = (side, raw[1], raw[2])
-        with self.rpc_lock:
-            entry = self.pending.get(key)
-            if entry is not None:
-                entry[1] = bytes(raw)
-                entry[0].set()
-        return True
-
-    def fail_pending(self, side, key=None):
-        with self.rpc_lock:
-            keys = [key] if key else [k for k in self.pending if k[0] == side]
-            for k in keys:
-                entry = self.pending.get(k)
-                if entry is not None:
-                    entry[1] = None
-                    entry[0].set()
-
-    def get_info(self, side):
-        if not self.connected[side]:
-            return {
-                "connected": False,
-                "studio_ready": False,
-                "vid": f"0x{VENDOR_ID:04X}",
-                "pid": f"0x{(LEFT_PID if side == 'left' else RIGHT_PID):04X}",
-            }
-        try:
-            rsp = self.call_rpc(side, CMD_GET_INFO, timeout=0.25)
-        except TimeoutError:
-            return {
-                "connected": True,
-                "studio_ready": False,
-                "vid": f"0x{VENDOR_ID:04X}",
-                "pid": f"0x{(LEFT_PID if side == 'left' else RIGHT_PID):04X}",
-                "error": "Flash updated Studio UF2 on this half to enable live editing.",
-            }
-        info = {
-            "connected": True,
-            "studio_ready": True,
-            "vid": f"0x{VENDOR_ID:04X}",
-            "pid": f"0x{(LEFT_PID if side == 'left' else RIGHT_PID):04X}",
-            "side": "left" if rsp[3] == 0 else "right",
-            "rows": rsp[4],
-            "cols": rsp[5],
-            "layers": rsp[6],
-            "protocol_version": rsp[7],
-            "active_layers_mask": rsp[8],
-            "features": rsp[9],
-        }
-        if side == "right":
-            info["joystick"] = {
-                "raw_x": rsp[10] | (rsp[11] << 8),
-                "raw_y": rsp[12] | (rsp[13] << 8),
-                "sw": bool(rsp[14]),
-            }
-        return info
-
-    def get_layer(self, side, layer):
-        rows_data = [[0] * 6 for _ in range(4)]
-        vals = []
-        for chunk in (0, 1):
-            rsp = self.call_rpc(side, CMD_GET_LAYER, bytes([layer, chunk]))
-            cnt = min(12, rsp[5])
-            for i in range(cnt):
-                vals.append(rsp[6 + i * 2] | (rsp[6 + i * 2 + 1] << 8))
-        for idx, kc in enumerate(vals[:24]):
-            rows_data[idx // 6][idx % 6] = kc
-        return rows_data
-
-    def get_all_layers(self, side):
-        return [self.get_layer(side, layer) for layer in range(4)]
-
-    def set_key(self, side, layer, row, col, keycode):
-        kc = int(keycode, 16) if isinstance(keycode, str) and keycode.startswith("0x") else int(keycode)
-        rsp = self.call_rpc(side, CMD_SET_KEY, bytes([layer, row, col, kc & 0xFF, (kc >> 8) & 0xFF]))
-        return bool(rsp[3])
-
-    def get_config(self, side):
-        rsp = self.call_rpc(side, CMD_GET_CFG)
-        return unpack_cfg(rsp[4:32])
-
-    def set_config(self, side, patch):
-        current = self.get_config(side)
-        current.update(patch)
-        packed = pack_cfg(current)
-        rsp = self.call_rpc(side, CMD_SET_CFG, bytes([len(packed)]) + packed)
-        if not rsp[3]:
-            raise RuntimeError(f"Failed to apply config to {side}")
-        return self.get_config(side)
-
-    def calibrate_joystick(self):
-        rsp = self.call_rpc("right", CMD_CAL_JOYSTICK)
-        return {
-            "ok": bool(rsp[3]),
-            "x_center": rsp[4] | (rsp[5] << 8),
-            "y_center": rsp[6] | (rsp[7] << 8),
-        }
-
-    def reset_defaults(self, side):
-        rsp = self.call_rpc(side, CMD_RESET_DEFAULTS, timeout=1.5)
-        return bool(rsp[3])
-
-
-RUNTIME = BridgeRuntime()
-STUDIO_HTML_PATH = Path(__file__).resolve().parent.parent / "Keyboard-Studio.html"
-
-
-def make_http_handler():
-    class StudioHandler(BaseHTTPRequestHandler):
-        def log_message(self, format, *args):
-            return
-
-        def send_cors(self):
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type")
-            self.send_header("Cache-Control", "no-store")
-
-        def send_json(self, code, obj):
-            body = json.dumps(obj, indent=2).encode("utf-8")
-            self.send_response(code)
-            self.send_cors()
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def read_json(self):
-            length = int(self.headers.get("Content-Length", "0") or 0)
-            if length == 0:
-                return {}
-            raw = self.rfile.read(length)
-            return json.loads(raw.decode("utf-8"))
-
-        def do_OPTIONS(self):
-            self.send_response(204)
-            self.send_cors()
-            self.end_headers()
-
-        def do_GET(self):
-            path = urlparse(self.path).path
-            try:
-                if path in ("/", "/Keyboard-Studio.html"):
-                    if not STUDIO_HTML_PATH.exists():
-                        self.send_json(404, {"error": f"{STUDIO_HTML_PATH} not found"})
-                        return
-                    html = STUDIO_HTML_PATH.read_bytes()
-                    self.send_response(200)
-                    self.send_cors()
-                    self.send_header("Content-Type", "text/html; charset=utf-8")
-                    self.send_header("Content-Length", str(len(html)))
-                    self.end_headers()
-                    self.wfile.write(html)
-                    return
-
-                if path == "/api":
-                    self.send_json(200, {
-                        "name": "Kirtan Split Corne Studio API",
-                        "base_url": f"http://{API_HOST}:{API_PORT}",
-                        "endpoints": [
-                            "GET /api/status",
-                            "GET /api/config",
-                            "GET /api/config/{left|right}",
-                            "POST /api/config",
-                            "POST /api/config/{left|right}",
-                            "GET /api/keymap/{left|right}/{layer}",
-                            "POST /api/keymap/{left|right}/{layer}/{row}/{col}",
-                            "POST /api/keymap/{left|right}",
-                            "POST /api/mouse/calibrate",
-                            "POST /api/reset/{left|right|both}",
-                            "GET /api/export",
-                            "POST /api/import",
-                        ],
-                    })
-                    return
-
-                if path == "/api/status":
-                    self.send_json(200, {
-                        "bridge": {"host": API_HOST, "port": API_PORT, "protocol_version": 3},
-                        "left": RUNTIME.get_info("left"),
-                        "right": RUNTIME.get_info("right"),
-                    })
-                    return
-
-                if path == "/api/config":
-                    res = {}
-                    for side in ("left", "right"):
-                        info = RUNTIME.get_info(side)
-                        if info.get("studio_ready"):
-                            res[side] = RUNTIME.get_config(side)
-                    self.send_json(200, res)
-                    return
-
-                parts = [p for p in path.split("/") if p]
-                if len(parts) == 3 and parts[:2] == ["api", "config"] and parts[2] in ("left", "right"):
-                    self.send_json(200, RUNTIME.get_config(parts[2]))
-                    return
-
-                if len(parts) == 4 and parts[:2] == ["api", "keymap"] and parts[2] in ("left", "right"):
-                    layer = int(parts[3])
-                    self.send_json(200, {"side": parts[2], "layer": layer, "matrix": RUNTIME.get_layer(parts[2], layer)})
-                    return
-
-                if path == "/api/export":
-                    bundle = {"version": 3, "halves": {}}
-                    for side in ("left", "right"):
-                        info = RUNTIME.get_info(side)
-                        if info.get("studio_ready"):
-                            bundle["halves"][side] = {
-                                "config": RUNTIME.get_config(side),
-                                "layers": RUNTIME.get_all_layers(side),
-                            }
-                    self.send_json(200, bundle)
-                    return
-
-                self.send_json(404, {"error": f"Unknown GET endpoint: {path}"})
-            except ConnectionError as exc:
-                self.send_json(503, {"error": str(exc)})
-            except TimeoutError as exc:
-                self.send_json(504, {"error": str(exc)})
-            except Exception as exc:
-                self.send_json(400, {"error": str(exc)})
-
-        def do_POST(self):
-            path = urlparse(self.path).path
-            parts = [p for p in path.split("/") if p]
-            try:
-                body = self.read_json()
-
-                if path == "/api/config":
-                    out = {}
-                    for side in ("left", "right"):
-                        if RUNTIME.connected[side]:
-                            patch = body[side] if side in body and isinstance(body[side], dict) else body
-                            out[side] = RUNTIME.set_config(side, patch)
-                    self.send_json(200, out)
-                    return
-
-                if len(parts) == 3 and parts[:2] == ["api", "config"] and parts[2] in ("left", "right"):
-                    self.send_json(200, RUNTIME.set_config(parts[2], body))
-                    return
-
-                if len(parts) == 6 and parts[:2] == ["api", "keymap"] and parts[2] in ("left", "right"):
-                    side = parts[2]
-                    layer, row, col = int(parts[3]), int(parts[4]), int(parts[5])
-                    ok = RUNTIME.set_key(side, layer, row, col, body["keycode"])
-                    self.send_json(200, {"ok": ok, "side": side, "layer": layer, "row": row, "col": col, "keycode": body["keycode"]})
-                    return
-
-                if len(parts) == 3 and parts[:2] == ["api", "keymap"] and parts[2] in ("left", "right"):
-                    side = parts[2]
-                    layers = body["layers"]
-                    for li, mat in enumerate(layers[:4]):
-                        for r in range(4):
-                            for c in range(6):
-                                RUNTIME.set_key(side, li, r, c, mat[r][c])
-                    self.send_json(200, {"ok": True, "side": side})
-                    return
-
-                if path == "/api/mouse/calibrate":
-                    self.send_json(200, RUNTIME.calibrate_joystick())
-                    return
-
-                if len(parts) == 3 and parts[:2] == ["api", "reset"]:
-                    target = parts[2]
-                    sides = ["left", "right"] if target == "both" else [target]
-                    out = {s: RUNTIME.reset_defaults(s) for s in sides if RUNTIME.connected.get(s)}
-                    self.send_json(200, {"ok": True, "reset": out})
-                    return
-
-                if path == "/api/import":
-                    halves = body.get("halves", body)
-                    applied = []
-                    for side in ("left", "right"):
-                        if side in halves and RUNTIME.connected[side]:
-                            data = halves[side]
-                            if "config" in data:
-                                RUNTIME.set_config(side, data["config"])
-                            if "layers" in data:
-                                for li, mat in enumerate(data["layers"][:4]):
-                                    for r in range(4):
-                                        for c in range(6):
-                                            RUNTIME.set_key(side, li, r, c, mat[r][c])
-                            applied.append(side)
-                    self.send_json(200, {"ok": True, "applied": applied})
-                    return
-
-                self.send_json(404, {"error": f"Unknown POST endpoint: {path}"})
-            except ConnectionError as exc:
-                self.send_json(503, {"error": str(exc)})
-            except TimeoutError as exc:
-                self.send_json(504, {"error": str(exc)})
-            except Exception as exc:
-                self.send_json(400, {"error": str(exc)})
-
-    return StudioHandler
-
-
-def start_api_server():
-    try:
-        ThreadingHTTPServer.allow_reuse_address = True
-        server = ThreadingHTTPServer((API_HOST, API_PORT), make_http_handler())
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        LOGGER.info("Keyboard Studio API listening on http://%s:%d", API_HOST, API_PORT)
-        return server
-    except OSError as exc:
-        LOGGER.warning("Could not bind REST API port %d: %s", API_PORT, exc)
-        return None
-
-
 def main():
-    start_api_server()
-    devices = {"left": None, "right": None}
-    last_layer = {
-        "left": bytes([ord("L"), 0]).ljust(32, b"\0"),
-        "right": bytes([ord("L"), 0]).ljust(32, b"\0"),
-    }
+    left = None
+    right = None
+    last_left_layer = bytes([ord("L"), 0]).ljust(32, b"\0")
+    last_right_layer = bytes([ord("L"), 0]).ljust(32, b"\0")
     last_scan = 0.0
 
     LOGGER.info("Split sync bridge started (left=0x%04X, right=0x%04X)", LEFT_PID, RIGHT_PID)
 
     while True:
         now = time.monotonic()
-        if (devices["left"] is None or devices["right"] is None) and (now - last_scan >= 0.5):
+        if (left is None or right is None) and (now - last_scan >= 0.5):
             last_scan = now
-            for side, pid in (("left", LEFT_PID), ("right", RIGHT_PID)):
-                if devices[side] is None:
-                    other = "right" if side == "left" else "left"
-                    try:
-                        dev = open_raw_hid(pid)
-                        if dev is not None:
-                            devices[side] = dev
-                            RUNTIME.connected[side] = True
-                            LOGGER.info("Connected %s half (0x%04X)", side.title(), pid)
-                            send_packet(dev, b"R")
-                            send_packet(dev, last_layer[other])
-                    except Exception as exc:
-                        close_quietly(devices[side])
-                        devices[side] = None
-                        RUNTIME.connected[side] = False
-                        LOGGER.debug("%s open failed: %s", side, exc)
+            if left is None:
+                try:
+                    left = open_raw_hid(LEFT_PID)
+                    if left is not None:
+                        LOGGER.info("Connected Left half (0x%04X)", LEFT_PID)
+                        send_packet(left, b"R")
+                        send_packet(left, last_right_layer)
+                except Exception as exc:
+                    close_quietly(left)
+                    left = None
+                    LOGGER.debug("Left open failed: %s", exc)
+            if right is None:
+                try:
+                    right = open_raw_hid(RIGHT_PID)
+                    if right is not None:
+                        LOGGER.info("Connected Right half (0x%04X)", RIGHT_PID)
+                        send_packet(right, b"R")
+                        send_packet(right, last_left_layer)
+                except Exception as exc:
+                    close_quietly(right)
+                    right = None
+                    LOGGER.debug("Right open failed: %s", exc)
 
-        # Drain outbound Studio RPC requests in the same thread owning the HID handles.
-        while True:
-            try:
-                side, pkt, key = RUNTIME.tx_queue.get_nowait()
-            except queue.Empty:
-                break
-            dev = devices.get(side)
-            if dev is None:
-                RUNTIME.fail_pending(side, key)
-                continue
-            try:
-                send_packet(dev, pkt)
-            except Exception as exc:
-                LOGGER.info("%s half disconnected: %s", side.title(), exc)
-                close_quietly(dev)
-                devices[side] = None
-                RUNTIME.connected[side] = False
-                RUNTIME.fail_pending(side)
-
-        for side in ("left", "right"):
-            other = "right" if side == "left" else "left"
-            dev = devices[side]
-            if dev is None:
-                continue
+        if left is not None:
             try:
                 while True:
-                    raw = dev.read(32)
+                    raw = left.read(32)
                     if not raw:
                         break
-                    if RUNTIME.resolve_reply(side, raw):
-                        continue
                     if raw[0] in (ord("L"), ord("K")):
                         pkt = bytes(raw).ljust(32, b"\0")
                         if raw[0] == ord("L"):
-                            last_layer[side] = pkt
-                        if devices[other] is not None:
+                            last_left_layer = pkt
+                        if right is not None:
                             try:
-                                send_packet(devices[other], pkt)
+                                send_packet(right, pkt)
                             except Exception as exc:
-                                LOGGER.info("%s half disconnected: %s", other.title(), exc)
-                                close_quietly(devices[other])
-                                devices[other] = None
-                                RUNTIME.connected[other] = False
-                                RUNTIME.fail_pending(other)
+                                LOGGER.info("Right half disconnected: %s", exc)
+                                close_quietly(right)
+                                right = None
             except Exception as exc:
-                LOGGER.info("%s half disconnected: %s", side.title(), exc)
-                close_quietly(dev)
-                devices[side] = None
-                RUNTIME.connected[side] = False
-                RUNTIME.fail_pending(side)
-                if devices[other] is not None:
+                LOGGER.info("Left half disconnected: %s", exc)
+                close_quietly(left)
+                left = None
+                if right is not None:
                     try:
-                        last_layer[side] = bytes([ord("L"), 0]).ljust(32, b"\0")
-                        send_packet(devices[other], last_layer[side])
+                        last_left_layer = bytes([ord("L"), 0]).ljust(32, b"\0")
+                        send_packet(right, last_left_layer)
                     except Exception:
-                        close_quietly(devices[other])
-                        devices[other] = None
-                        RUNTIME.connected[other] = False
-                        RUNTIME.fail_pending(other)
+                        close_quietly(right)
+                        right = None
 
-        time.sleep(0.002 if (devices["left"] is not None or devices["right"] is not None) else 0.05)
+        if right is not None:
+            try:
+                while True:
+                    raw = right.read(32)
+                    if not raw:
+                        break
+                    if raw[0] in (ord("L"), ord("K")):
+                        pkt = bytes(raw).ljust(32, b"\0")
+                        if raw[0] == ord("L"):
+                            last_right_layer = pkt
+                        if left is not None:
+                            try:
+                                send_packet(left, pkt)
+                            except Exception as exc:
+                                LOGGER.info("Left half disconnected: %s", exc)
+                                close_quietly(left)
+                                left = None
+            except Exception as exc:
+                LOGGER.info("Right half disconnected: %s", exc)
+                close_quietly(right)
+                right = None
+                if left is not None:
+                    try:
+                        last_right_layer = bytes([ord("L"), 0]).ljust(32, b"\0")
+                        send_packet(left, last_right_layer)
+                    except Exception:
+                        close_quietly(left)
+                        left = None
+
+        time.sleep(0.002 if (left is not None and right is not None) else 0.05)
 
 
 if __name__ == "__main__":

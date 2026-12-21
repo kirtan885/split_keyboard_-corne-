@@ -2,19 +2,23 @@
 
 QMK firmware and Windows layer-sync bridge for Kirtan's 42-key handwired split Corne-style keyboard. Both halves run independent RP2040 boards plugged directly into separate USB ports on Windows 11 with **no TRRS or serial wire** between halves.
 
-## Two Separate Firmware Editions
+## Three Separate Firmware Editions
 
-The non-joystick and joystick-mouse firmwares are kept completely separate:
+Each edition is kept in its own independent top-level folder so nothing is mixed:
 
 - **[Without-Joystick/](Without-Joystick)** *(frozen `v1.0-both-keyboards-complete`)*
   - `Without-Joystick/Left-Keyboard/` — `kirtan/leftqueue` (`0xFEED:0x4B36`), `left-queue-test.uf2`
   - `Without-Joystick/Right-Keyboard/` — `kirtan/rightcorne` (`0xFEED:0x4B38`), `kirtan_rightcorne_default.uf2` (pure keyboard only, no ADC/mouse driver) and `kirtan_rightcorne_test.uf2`
   - `Without-Joystick/Layer-Sync-Bridge/` — `split_sync_bridge.py` + `START-SPLIT-SYNC.bat`
-- **[With-Joystick/](With-Joystick)** *(tagged `v2.0-both-keyboards-joystick`, live Studio edition)*
-  - `With-Joystick/Keyboard-Studio.html` — self-contained browser UI to remap all 4 layers on both halves, tune joystick cursor speed/deadzone/calibration, toggle RGB/OLED/combo/tapping term, and run REST API calls without reflashing firmware
-  - `With-Joystick/Left-Keyboard/` — `kirtan/leftqueue` (`0xFEED:0x4B36`), `left-queue-test.uf2` (with dynamic EEPROM keymaps + Studio RPC)
-  - `With-Joystick/Right-Keyboard/` — `kirtan/rightcorne` (`0xFEED:0x4B38`), `kirtan_rightcorne_default.uf2` (keyboard + analog thumbstick **mouse cursor & left click** + dynamic EEPROM keymaps + Studio RPC) and `kirtan_rightcorne_test.uf2`
-  - `With-Joystick/Layer-Sync-Bridge/` — `split_sync_bridge.py` (USB Raw HID layer sync + `http://127.0.0.1:8765` REST API) + `START-SPLIT-SYNC.bat`
+- **[With-Joystick/](With-Joystick)** *(static `v2.0-both-keyboards-joystick`, no Studio EEPROM changes)*
+  - `With-Joystick/Left-Keyboard/` — `kirtan/leftqueue` (`0xFEED:0x4B36`), `left-queue-test.uf2`
+  - `With-Joystick/Right-Keyboard/` — `kirtan/rightcorne` (`0xFEED:0x4B38`), `kirtan_rightcorne_default.uf2` (keyboard + analog thumbstick **mouse cursor & left click**) and `kirtan_rightcorne_test.uf2`
+  - `With-Joystick/Layer-Sync-Bridge/` — `split_sync_bridge.py` + `START-SPLIT-SYNC.bat`
+- **[Changeable-Layout-Studio/](Changeable-Layout-Studio)** *(zero-reflash Studio edition)*
+  - `Changeable-Layout-Studio/Keyboard-Studio.html` — self-contained browser configurator preloaded with Kirtan's 4-layer Corne layout; remap all 4 layers on both halves, tune joystick cursor speed/curve/deadzone/calibration, toggle RGB/OLED/combo/tapping term, and run REST API calls without reflashing firmware
+  - `Changeable-Layout-Studio/Left-Keyboard/` — `kirtan/leftqueue` (`0xFEED:0x4B36`), `left-queue-test.uf2` (dynamic 4-layer EEPROM keymaps + Studio RPC)
+  - `Changeable-Layout-Studio/Right-Keyboard/` — `kirtan/rightcorne` (`0xFEED:0x4B38`), `kirtan_rightcorne_default.uf2` (analog thumbstick mouse + dynamic 4-layer EEPROM keymaps + Studio RPC) and `kirtan_rightcorne_test.uf2`
+  - `Changeable-Layout-Studio/Layer-Sync-Bridge/` — `split_sync_bridge.py` (USB Raw HID layer sync + `http://127.0.0.1:8765` REST API) + `START-SPLIT-SYNC.bat`
 
 ## Hardware Pinout (`COL2ROW`, `RP2040_FLASH_GENERIC_03H`)
 
