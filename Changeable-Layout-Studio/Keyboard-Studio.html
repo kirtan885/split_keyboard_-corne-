@@ -407,6 +407,29 @@
   table.file-tbl th, table.file-tbl td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); }
   table.file-tbl th { background: var(--panel-2); color: var(--muted); position: sticky; top: 0; }
   table.file-tbl tr:hover td { background: rgba(34, 211, 238, 0.05); }
+  .rgb-presets-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .rgb-cat-bar { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 10px; }
+  .rgb-cat-btn { padding: 4px 8px; font-size: 11px; border-radius: 6px; }
+  .rgb-cat-btn.active { background: var(--accent); border-color: #60a5fa; color: #fff; }
+  .rgb-preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; max-height: 290px; overflow-y: auto; padding-right: 4px; }
+  .rgb-theme {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .12s, background .12s;
+  }
+  .rgb-theme:hover { border-color: var(--accent-2); background: #263142; }
+  .rgb-theme.active { border-color: var(--accent-2); box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.35); }
+  .rgb-theme .rtitle { font-size: 12px; font-weight: 700; color: var(--text); }
+  .rgb-theme .rdesc { font-size: 10px; color: var(--muted); font-weight: 400; line-height: 1.3; }
+  .rgb-swatches { display: flex; gap: 4px; align-items: center; }
+  .rgb-swatches i { width: 16px; height: 10px; border-radius: 3px; border: 1px solid rgba(255,255,255,.2); display: inline-block; }
 </style>
 </head>
 <body>
@@ -659,7 +682,16 @@
           <div class="rgb-item"><span>Layer 3 (FN)</span><input id="col3" type="color" value="#c800c8"></div>
           <div class="rgb-item"><span>Key / Click</span><input id="col4" type="color" value="#00dc00"></div>
         </div>
-        <button id="btnApplyRgb" class="primary" style="margin-top:14px;">Save RGB Settings</button>
+        <button id="btnApplyRgb" class="primary" style="margin-top:12px;">Save RGB Settings</button>
+
+        <div class="rgb-presets-box">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+            <strong style="font-size:13px; color:var(--accent-2);">1-Click Pre-Saved RGB Color Palettes (17 Themes)</strong>
+            <label class="check-row" style="margin:0; font-size:11px;"><input id="chkRgbAutoBright" type="checkbox" checked>Apply suggested brightness</label>
+          </div>
+          <div class="rgb-cat-bar" id="rgbCatBar"></div>
+          <div class="rgb-preset-grid" id="rgbPresetGrid"></div>
+        </div>
       </div>
     </div>
 
@@ -679,7 +711,7 @@
           <canvas id="oledPreview" width="256" height="128" style="background:#05080d; border:2px solid #334155; border-radius:10px;"></canvas>
           <div class="muted" style="flex:1; min-width:210px;">
             <p><strong>Live Dynamic OLED:</strong></p>
-            <p>• <strong>BASE / SYMBOLS:</strong> Key bitmap highlights active keys + live HUD (`C S A G`, `CAPS`, `>last_key`, WPM & bar).</p>
+            <p>• <strong>BASE / SYMBOLS:</strong> Key bitmap highlights active keys + live HUD (<code>C S A G</code>, <code>CAPS</code>, <code>&gt;last_key</code>, WPM &amp; bar).</p>
             <p>• <strong>NAV / FN Grids:</strong> Automatically reads your customized EEPROM keymap and updates every key cell on the OLED.</p>
             <p>• <strong>Spotify & Queue Mode:</strong> Hold <code>L1 / Tab</code>, tap <code>Tab</code> once + <code>Alt</code> twice, release thumb (use <code>spotify_bridge.py</code> or Android APK).</p>
           </div>
@@ -692,8 +724,8 @@
           <div>• <strong>Matrices (COL2ROW):</strong> Left <code>GP6..9 × GP10..15</code> · Right <code>GP6..9 × GP10,11,12,15,14,13</code></div>
           <div>• <strong>Thumbstick Mouse (3.3 V + VREF):</strong> <code>VRX GP26</code>, <code>VRY GP27</code>, <code>SW GP28</code> (left/right/middle click)</div>
           <div>• <strong>Debounce & Timing:</strong> <code>DEBOUNCE 15 ms</code> · <code>TAP_CODE_DELAY 15 ms</code> · <code>QUICK_TAP_TERM 0 ms</code> · <code>COMBO_TERM 40 ms</code></div>
-          <div>• <strong>USB Sync Bridge:</strong> Raw HID <code>0xFF60:0x61</code> relays layers (`L`), one-shot consume (`K`), and resync (`R`) across USB ports</div>
-          <div>• <strong>Windows Key:</strong> Hold left middle thumb (<code>Win / Ent</code>) &gt; tapping term (`G` badge lights on OLED)</div>
+          <div>• <strong>USB Sync Bridge:</strong> Raw HID <code>0xFF60:0x61</code> relays layers (<code>L</code>), one-shot consume (<code>K</code>), and resync (<code>R</code>) across USB ports</div>
+          <div>• <strong>Windows Key:</strong> Hold left middle thumb (<code>Win / Ent</code>) &gt; tapping term (<code>G</code> badge lights on OLED)</div>
         </div>
       </div>
     </div>
@@ -2336,6 +2368,95 @@ async function initDownloadsSection() {
 document.getElementById("dlSearch")?.addEventListener("input", renderRepoFiles);
 document.getElementById("dlExtFilter")?.addEventListener("change", renderRepoFiles);
 
+// ---------- 1-Click RGB Color Palettes ----------
+const RGB_PALETTES = [
+  { id: "default", name: "Default Corne", cat: "Minimal & Clean", colors: ["#0000c8", "#00c8c8", "#c88c00", "#c800c8", "#00dc00"], bright: 12, why: "Original layer status palette: Blue, Cyan, Amber, Purple, Green active." },
+
+  // High-Contrast & Neon Combos
+  { id: "cyberpunk", name: "Cyberpunk Dual-Tone", cat: "High-Contrast & Neon", colors: ["#00f0ff", "#ff007f", "#8800ff", "#ff007f", "#00f0ff"], why: "Electric Cyan (#00F0FF) + Hot Magenta (#FF007F) with bright violet shift." },
+  { id: "mecha", name: "Mecha / Sci-Fi Core", cat: "High-Contrast & Neon", colors: ["#0047ff", "#ff4500", "#b0e0e6", "#ff4500", "#b0e0e6"], why: "Cobalt Blue (#0047FF) + Plasma Orange (#FF4500) + Ice White (#B0E0E6)." },
+  { id: "toxic", name: "Toxic Tech", cat: "High-Contrast & Neon", colors: ["#00695c", "#76ff03", "#00695c", "#76ff03", "#76ff03"], why: "Deep Teal (#00695C) + Acid Lime (#76FF03) — deep, non-flat green." },
+
+  // Chill & Ambient Combos
+  { id: "vaporwave", name: "Late-Night Vaporwave", cat: "Chill & Ambient", colors: ["#4a00e0", "#ff5e62", "#ff9966", "#ff5e62", "#ff9966"], why: "Deep Purple (#4A00E0) + Sunset Coral (#FF5E62) + Soft Amber (#FF9966)." },
+  { id: "oceanic", name: "Oceanic Drift", cat: "Chill & Ambient", colors: ["#1a237e", "#00e5ff", "#64ffda", "#00e5ff", "#64ffda"], why: "Royal Indigo (#1A237E) + Turquoise (#00E5FF) + Mint (#64FFDA)." },
+  { id: "ember", name: "Cozy Ember", cat: "Chill & Ambient", colors: ["#b71c1c", "#ff6f00", "#ffb300", "#b71c1c", "#ffb300"], why: "Deep Ruby (#B71C1C) + Candlelight (#FF6F00) + Warm Gold (#FFB300) — zero blue." },
+
+  // Minimal & Clean Accents
+  { id: "arctic", name: "Arctic Frost", cat: "Minimal & Clean", colors: ["#80d8ff", "#e0f7fa", "#80d8ff", "#e0f7fa", "#ffffff"], why: "Glacier Blue (#80D8FF) + Crisp White (#E0F7FA) minimal monitor accent." },
+  { id: "sakura", name: "Sakura Dusk", cat: "Minimal & Clean", colors: ["#b388ff", "#ff80ab", "#b388ff", "#ff80ab", "#ffe0f0"], bright: 35, why: "Lavender (#B388FF) + Rose Pink (#FF80AB) soft blend (best ~35%)." },
+
+  // Bold & High-Energy Combos
+  { id: "eclipse", name: "Solar Eclipse", cat: "Bold & High-Energy", colors: ["#311b92", "#ff6d00", "#ffd600", "#ff6d00", "#ffd600"], why: "Deep Violet (#311B92) + Tangerine (#FF6D00) + Bright Gold (#FFD600)." },
+  { id: "berry", name: "Radioactive Berry", cat: "Bold & High-Energy", colors: ["#ff1744", "#00e676", "#ff1744", "#00e676", "#00e676"], why: "Neon Pink (#FF1744) + Electric Lime (#00E676) high-contrast pop." },
+  { id: "hyperdrive", name: "Hyperdrive Blue", cat: "Bold & High-Energy", colors: ["#0d47a1", "#00b0ff", "#ffffff", "#00b0ff", "#ffffff"], bright: 40, why: "Deep Navy (#0D47A1) + Electric Cyan (#00B0FF) + Pure White (40%)." },
+
+  // Moody & Atmospheric Combos
+  { id: "forest", name: "Midnight Forest", cat: "Moody & Atmospheric", colors: ["#1b5e20", "#689f38", "#ffa000", "#689f38", "#ffa000"], why: "Pine Green (#1B5E20) + Moss (#689F38) + Warm Amber (#FFA000)." },
+  { id: "bloodmoon", name: "Blood Moon", cat: "Moody & Atmospheric", colors: ["#4a148c", "#d50000", "#ff5252", "#d50000", "#ff5252"], why: "Dark Plum (#4A148C) + Crimson (#D50000) + Coral (#FF5252) low glare." },
+  { id: "aurora", name: "Aurora Borealis", cat: "Moody & Atmospheric", colors: ["#00c853", "#00b8d4", "#aa00ff", "#00b8d4", "#aa00ff"], why: "Emerald (#00C853) + Turquoise (#00B8D4) + Orchid (#AA00FF)." },
+
+  // Soft & Pastel Combos
+  { id: "cottoncandy", name: "Cotton Candy Sky", cat: "Soft & Pastel", colors: ["#40c4ff", "#ff4081", "#e040fb", "#ff4081", "#40c4ff"], bright: 30, why: "Sky Blue (#40C4FF) + Bubblegum (#FF4081) + Lilac (#E040FB) (~30%)." },
+  { id: "peachmatcha", name: "Peach Matcha", cat: "Soft & Pastel", colors: ["#a5d6a7", "#ffab91", "#fff8e1", "#ffab91", "#fff8e1"], bright: 30, why: "Matcha (#A5D6A7) + Soft Peach (#FFAB91) + Warm Cream (#FFF8E1)." },
+];
+
+let activeRgbCat = "All";
+let activeRgbThemeId = "";
+
+async function applyRgbPalette(p) {
+  activeRgbThemeId = p.id;
+  document.getElementById("chkRgb").checked = true;
+  p.colors.forEach((c, i) => {
+    const el = document.getElementById(`col${i}`);
+    if (el) el.value = c;
+  });
+  let bright = Number(document.getElementById("rngBright").value);
+  if (p.bright !== undefined && document.getElementById("chkRgbAutoBright")?.checked) {
+    bright = p.bright;
+    document.getElementById("rngBright").value = bright;
+    document.getElementById("valBright").textContent = `${bright}%`;
+  }
+  renderRgbPresets();
+  if (state.syncedSides.right || state.webhid.right?.opened) {
+    try {
+      await writeConfig("right", { rgb_enabled: true, rgb_brightness: bright, rgb_colors: p.colors });
+      toast(`Applied "${p.name}" (${bright}%) directly to Right LED!`);
+    } catch (e) { toast(e.message, true); }
+  } else {
+    toast(`Selected "${p.name}" — connect/flash Right half to apply live`);
+  }
+}
+
+function renderRgbPresets() {
+  const catHost = document.getElementById("rgbCatBar");
+  const grid = document.getElementById("rgbPresetGrid");
+  if (!catHost || !grid) return;
+  const cats = ["All", "High-Contrast & Neon", "Chill & Ambient", "Minimal & Clean", "Bold & High-Energy", "Moody & Atmospheric", "Soft & Pastel"];
+  catHost.innerHTML = "";
+  for (const c of cats) {
+    const b = document.createElement("button");
+    b.className = "rgb-cat-btn" + (c === activeRgbCat ? " active" : "");
+    b.textContent = c;
+    b.onclick = () => { activeRgbCat = c; renderRgbPresets(); };
+    catHost.appendChild(b);
+  }
+  const items = activeRgbCat === "All" ? RGB_PALETTES : RGB_PALETTES.filter(x => x.cat === activeRgbCat);
+  grid.innerHTML = "";
+  for (const p of items) {
+    const card = document.createElement("button");
+    card.className = "rgb-theme" + (activeRgbThemeId === p.id ? " active" : "");
+    card.innerHTML = `
+      <div class="rtitle">${p.name}</div>
+      <div class="rgb-swatches">${p.colors.slice(0, 4).map(c => `<i style="background:${c}" title="${c}"></i>`).join("")}<span class="muted" style="font-size:10px; margin-left:4px;">${p.bright ? p.bright + "%" : ""}</span></div>
+      <div class="rdesc">${p.why}</div>
+    `;
+    card.onclick = () => applyRgbPalette(p);
+    grid.appendChild(card);
+  }
+}
+
+renderRgbPresets();
 initDownloadsSection();
 syncAll();
 </script>
