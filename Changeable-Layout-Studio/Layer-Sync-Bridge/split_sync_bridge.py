@@ -31,6 +31,8 @@ CMD_GET_CFG = 0x04
 CMD_SET_CFG = 0x05
 CMD_CAL_JOYSTICK = 0x06
 CMD_RESET_DEFAULTS = 0x07
+CMD_GET_EXT = 0x08
+CMD_SET_EXT = 0x09
 
 FLAG_SYNC_EN = 1 << 0
 FLAG_COMBO_EN = 1 << 1
@@ -41,6 +43,7 @@ FLAG_OLED_EN = 1 << 5
 CURVE_SHIFT = 6
 
 CFG_STRUCT = struct.Struct("<HHHHBBBBB15s")
+EXT_CFG_STRUCT = struct.Struct("<4BBBBB")
 
 LOGGER = logging.getLogger("split_sync")
 
@@ -178,6 +181,45 @@ def pack_cfg(cfg):
     )
 
 
+def default_ext_cfg():
+    return {
+        "joy_layer_modes": [0, 0, 0, 1],
+        "scroll_speed_pct": 100,
+        "arrow_deadzone": 150,
+        "arrow_click_mode": 0,
+    }
+
+
+def unpack_ext_cfg(raw_bytes):
+    m0, m1, m2, m3, scroll_spd, arrow_dz, arrow_clk, _ = EXT_CFG_STRUCT.unpack(raw_bytes[:8])
+    return {
+        "joy_layer_modes": [
+            m0 if m0 <= 3 else 0,
+            m1 if m1 <= 3 else 0,
+            m2 if m2 <= 3 else 0,
+            m3 if m3 <= 3 else 1,
+        ],
+        "scroll_speed_pct": scroll_spd,
+        "arrow_deadzone": arrow_dz,
+        "arrow_click_mode": arrow_clk,
+    }
+
+
+def pack_ext_cfg(cfg):
+    modes = cfg.get("joy_layer_modes") or [0, 0, 0, 1]
+    vals = [max(0, min(3, int(modes[i] if i < len(modes) else (1 if i == 3 else 0)))) for i in range(4)]
+    return EXT_CFG_STRUCT.pack(
+        vals[0],
+        vals[1],
+        vals[2],
+        vals[3],
+        max(20, min(250, int(cfg.get("scroll_speed_pct", 100)))),
+        max(50, min(350, int(cfg.get("arrow_deadzone", 150)))),
+        max(0, min(2, int(cfg.get("arrow_click_mode", 0)))),
+        0,
+    )
+
+
 class BridgeRuntime:
     def __init__(self):
         self.tx_queue = queue.Queue()
@@ -270,6 +312,7 @@ class BridgeRuntime:
                 "raw_x": rsp[10] | (rsp[11] << 8),
                 "raw_y": rsp[12] | (rsp[13] << 8),
                 "sw": bool(rsp[14]),
+                "mode": rsp[15] if rsp[15] <= 3 else 0,
             }
         return info
 
@@ -295,7 +338,17 @@ class BridgeRuntime:
 
     def get_config(self, side):
         rsp = self.call_rpc(side, CMD_GET_CFG)
-        return unpack_cfg(rsp[4:32])
+        cfg = unpack_cfg(rsp[4:32])
+        if side == "right":
+            try:
+                er = self.call_rpc(side, CMD_GET_EXT, timeout=0.3)
+                if er[3] == EXT_CFG_STRUCT.size:
+                    cfg.update(unpack_ext_cfg(er[4:12]))
+                else:
+                    cfg.update(default_ext_cfg())
+            except Exception:
+                cfg.update(default_ext_cfg())
+        return cfg
 
     def set_config(self, side, patch):
         current = self.get_config(side)
@@ -304,6 +357,12 @@ class BridgeRuntime:
         rsp = self.call_rpc(side, CMD_SET_CFG, bytes([len(packed)]) + packed)
         if not rsp[3]:
             raise RuntimeError(f"Failed to apply config to {side}")
+        ext_keys = {"joy_layer_modes", "scroll_speed_pct", "arrow_deadzone", "arrow_click_mode"}
+        if side == "right" and any(k in patch for k in ext_keys):
+            epacked = pack_ext_cfg(current)
+            ersp = self.call_rpc(side, CMD_SET_EXT, bytes([len(epacked)]) + epacked)
+            if not ersp[3]:
+                raise RuntimeError("Flash updated right Studio UF2 for per-layer joystick modes")
         return self.get_config(side)
 
     def calibrate_joystick(self):

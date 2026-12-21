@@ -495,6 +495,55 @@
         </div>
         <div class="check-row"><input id="chkInvX" type="checkbox" checked><label for="chkInvX">Invert X Axis (VRX 1018..5 -> +X right)</label></div>
         <div class="check-row"><input id="chkInvY" type="checkbox"><label for="chkInvY">Invert Y Axis</label></div>
+        <div class="grid-2" style="gap:8px 12px; margin-bottom:10px;">
+          <div class="field" style="margin:0;">
+            <label style="font-size:12px;">Rest Center X (ADC)</label>
+            <input id="numCenterX" type="number" min="100" max="920" value="512" style="width:100%">
+          </div>
+          <div class="field" style="margin:0;">
+            <label style="font-size:12px;">Rest Center Y (ADC)</label>
+            <input id="numCenterY" type="number" min="100" max="920" value="502" style="width:100%">
+          </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border); margin:14px 0 12px; padding-top:12px;">
+          <strong style="font-size:13px; color:var(--accent-2); display:block; margin-bottom:8px;">Per-Layer Joystick Behavior (Automatic Layer Switching)</strong>
+          <div class="grid-2" style="gap:8px 12px; margin-bottom:10px;">
+            <div class="field" style="margin:0;">
+              <label style="font-size:12px;">Layer 0 (BASE)</label>
+              <select id="selJoyMode0" style="width:100%"><option value="0">Mouse Cursor</option><option value="1">Arrow Keys (↑↓←→)</option><option value="2">Scroll Wheel</option><option value="3">Disabled</option></select>
+            </div>
+            <div class="field" style="margin:0;">
+              <label style="font-size:12px;">Layer 1 (SYMBOLS)</label>
+              <select id="selJoyMode1" style="width:100%"><option value="0">Mouse Cursor</option><option value="1">Arrow Keys (↑↓←→)</option><option value="2">Scroll Wheel</option><option value="3">Disabled</option></select>
+            </div>
+            <div class="field" style="margin:0;">
+              <label style="font-size:12px;">Layer 2 (NAV)</label>
+              <select id="selJoyMode2" style="width:100%"><option value="0">Mouse Cursor</option><option value="1">Arrow Keys (↑↓←→)</option><option value="2">Scroll Wheel</option><option value="3">Disabled</option></select>
+            </div>
+            <div class="field" style="margin:0;">
+              <label style="font-size:12px;">Layer 3 (FN / Lock)</label>
+              <select id="selJoyMode3" style="width:100%"><option value="0">Mouse Cursor</option><option value="1">Arrow Keys (↑↓←→)</option><option value="2">Scroll Wheel</option><option value="3">Disabled</option></select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Scroll Wheel Speed <span class="val" id="valScrollSpeed">100%</span></label>
+            <input id="rngScrollSpeed" type="range" min="20" max="250" step="5" value="100">
+          </div>
+          <div class="field">
+            <label>Arrow Activation Threshold (ADC) <span class="val" id="valArrowDz">150</span></label>
+            <input id="rngArrowDz" type="range" min="50" max="350" step="10" value="150">
+          </div>
+          <div class="field">
+            <label>Stick Press (SW) While in Arrow Mode</label>
+            <select id="selArrowClick" style="width:100%">
+              <option value="0">Keep Configured Mouse Click</option>
+              <option value="1">Press Enter (KC_ENT)</option>
+              <option value="2">Press Space (KC_SPC)</option>
+            </select>
+          </div>
+        </div>
+
         <div style="display:flex; gap:10px; margin-top:12px;">
           <button id="btnApplyMouse" class="primary">Save Mouse Settings</button>
           <button id="btnCalibrate">Calibrate Rest Center</button>
@@ -506,11 +555,15 @@
         <div class="joy-box">
           <canvas id="joyCanvas" width="240" height="240"></canvas>
           <div>
+            <p><strong>Active Mode:</strong> <span id="liveJoyMode" style="color:var(--accent-2); font-weight:700;">Mouse Cursor</span></p>
             <p><strong>VRX (GP26):</strong> <span id="liveX">512</span> (center <span id="cfgCenterX">512</span>)</p>
             <p><strong>VRY (GP27):</strong> <span id="liveY">502</span> (center <span id="cfgCenterY">502</span>)</p>
             <p><strong>SW Click (GP28):</strong> <span id="liveSw">Released</span></p>
-            <button id="btnPollLive">Toggle Live Monitor (ON)</button>
-            <p class="muted" style="margin-top:10px;">Release thumbstick completely before clicking <strong>Calibrate Rest Center</strong>.</p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+              <button id="btnCalibrateMonitor" class="primary">Calibrate Rest Center Now</button>
+              <button id="btnPollLive">Toggle Live Monitor (ON)</button>
+            </div>
+            <p class="muted" style="margin-top:10px;">Release thumbstick completely, then click <strong>Calibrate Rest Center Now</strong> to lock live VRX/VRY as center in EEPROM.</p>
           </div>
         </div>
       </div>
@@ -653,7 +706,7 @@ POST /api/reset/{left|right|both}</pre>
 <script>
 const API_BASE = "http://127.0.0.1:8765";
 const STUDIO_REQ = 0xAA, STUDIO_RSP = 0xAB;
-const CMD = { INFO: 1, GET_LAYER: 2, SET_KEY: 3, GET_CFG: 4, SET_CFG: 5, CAL: 6, RESET: 7 };
+const CMD = { INFO: 1, GET_LAYER: 2, SET_KEY: 3, GET_CFG: 4, SET_CFG: 5, CAL: 6, RESET: 7, GET_EXT: 8, SET_EXT: 9 };
 
 // QMK 0.35.2 exact 16-bit keycode tables
 const KEYCODES = {
@@ -700,6 +753,15 @@ const KEYCODES = {
     [0x422B, "LT(2,TAB)", "L2 / Tab"], [0x422C, "LT(2,SPC)", "L2 / Spc"], [0x412A, "LT(1,BSPC)", "L1 / Bsp"],
     [0x2828, "LGUI_T(ENT)", "Win / Ent"], [0x2129, "LCTL_T(ESC)", "Ctrl / Esc"],
     [0x7E40, "SYM_THUMB", "L1 / Tab"], [0x7C00, "QK_BOOT", "Bootloader"]
+  ],
+  "Mouse & Scroll Keys": [
+    [0x00D1, "KC_MS_BTN1", "Left Click"], [0x00D2, "KC_MS_BTN2", "Right Click"],
+    [0x00D3, "KC_MS_BTN3", "Middle Click"], [0x00D4, "KC_MS_BTN4", "Mouse Back"],
+    [0x00D5, "KC_MS_BTN5", "Mouse Fwd"], [0x00D9, "KC_MS_WH_UP", "Scroll Up"],
+    [0x00DA, "KC_MS_WH_DOWN", "Scroll Down"], [0x00DB, "KC_MS_WH_LEFT", "Scroll Left"],
+    [0x00DC, "KC_MS_WH_RIGHT", "Scroll Right"], [0x00CD, "KC_MS_UP", "Mouse Up"],
+    [0x00CE, "KC_MS_DOWN", "Mouse Down"], [0x00CF, "KC_MS_LEFT", "Mouse Left"],
+    [0x00D0, "KC_MS_RIGHT", "Mouse Right"]
   ],
   "Home-Row Mods & Shortcuts": [
     [0x2804, "LGUI_T(KC_A)", "A / Win"], [0x2416, "LALT_T(KC_S)", "S / Alt"],
@@ -952,6 +1014,10 @@ const DEFAULT_CFG = {
   joy_click_btn: 0,
   rgb_brightness: 12,
   rgb_colors: ["#0000c8", "#00c8c8", "#c88c00", "#c800c8", "#00dc00"],
+  joy_layer_modes: [0, 0, 0, 1],
+  scroll_speed_pct: 100,
+  arrow_deadzone: 150,
+  arrow_click_mode: 0,
 };
 
 const cloneLayers = layers => layers.map(l => l.map(r => r.slice()));
@@ -1104,6 +1170,26 @@ function unpackCfgClient(d) {
   };
 }
 
+function packExtClient(c) {
+  const m = c.joy_layer_modes || [0, 0, 0, 1];
+  return [
+    m[0] ?? 0, m[1] ?? 0, m[2] ?? 0, m[3] ?? 1,
+    c.scroll_speed_pct ?? 100,
+    c.arrow_deadzone ?? 150,
+    c.arrow_click_mode ?? 0,
+    0,
+  ];
+}
+
+function unpackExtClient(d) {
+  return {
+    joy_layer_modes: [d[0] ?? 0, d[1] ?? 0, d[2] ?? 0, d[3] ?? 1],
+    scroll_speed_pct: d[4] ?? 100,
+    arrow_deadzone: d[5] ?? 150,
+    arrow_click_mode: d[6] ?? 0,
+  };
+}
+
 // ---------- Unified Transport ----------
 async function apiFetch(path, method = "GET", body = null) {
   const opts = { method, headers: { "Content-Type": "application/json" } };
@@ -1120,7 +1206,7 @@ async function fetchStatus() {
   for (const s of ["left", "right"]) {
     if (state.webhid[s]?.opened) {
       const rsp = await webhidRpc(s, CMD.INFO);
-      out[s] = { connected: true, active_layers_mask: rsp[8], joystick: s === "right" ? { raw_x: rsp[10]|(rsp[11]<<8), raw_y: rsp[12]|(rsp[13]<<8), sw: !!rsp[14] } : undefined };
+      out[s] = { connected: true, active_layers_mask: rsp[8], joystick: s === "right" ? { raw_x: rsp[10]|(rsp[11]<<8), raw_y: rsp[12]|(rsp[13]<<8), sw: !!rsp[14], mode: rsp[15] ?? 0 } : undefined };
     }
   }
   return out;
@@ -1136,7 +1222,14 @@ async function loadSideData(side) {
     }
   } else {
     const cfgRsp = await webhidRpc(side, CMD.GET_CFG);
-    state.configs[side] = unpackCfgClient(cfgRsp.slice(4, 32));
+    const cfg = unpackCfgClient(cfgRsp.slice(4, 32));
+    if (side === "right") {
+      try {
+        const er = await webhidRpc(side, CMD.GET_EXT);
+        Object.assign(cfg, unpackExtClient(er.slice(4, 12)));
+      } catch {}
+    }
+    state.configs[side] = cfg;
     for (let l = 0; l < 4; l++) {
       const vals = [];
       for (const ch of [0, 1]) {
@@ -1165,6 +1258,9 @@ async function writeConfig(side, patch) {
   } else {
     const merged = Object.assign({}, state.configs[side], patch);
     await webhidRpc(side, CMD.SET_CFG, [28, ...packCfgClient(merged)]);
+    if (side === "right" && ("joy_layer_modes" in patch || "scroll_speed_pct" in patch || "arrow_deadzone" in patch || "arrow_click_mode" in patch)) {
+      await webhidRpc(side, CMD.SET_EXT, [8, ...packExtClient(merged)]);
+    }
     state.configs[side] = merged;
   }
 }
@@ -1355,11 +1451,22 @@ function applyCfgToForm() {
     document.getElementById("chkInvY").checked = r.joy_invert_y;
     document.getElementById("cfgCenterX").textContent = r.joy_x_center;
     document.getElementById("cfgCenterY").textContent = r.joy_y_center;
+    document.getElementById("numCenterX").value = r.joy_x_center;
+    document.getElementById("numCenterY").value = r.joy_y_center;
     document.getElementById("chkCombo").checked = r.combo_enabled;
     document.getElementById("chkRgb").checked = r.rgb_enabled;
     document.getElementById("rngBright").value = r.rgb_brightness;
     document.getElementById("valBright").textContent = `${r.rgb_brightness}%`;
     if (r.rgb_colors) r.rgb_colors.forEach((c, i) => { const el = document.getElementById(`col${i}`); if (el) el.value = c; });
+    const modes = r.joy_layer_modes || [0, 0, 0, 1];
+    [0, 1, 2, 3].forEach(i => { const el = document.getElementById(`selJoyMode${i}`); if (el) el.value = String(modes[i] ?? (i === 3 ? 1 : 0)); });
+    const scr = r.scroll_speed_pct ?? 100;
+    document.getElementById("rngScrollSpeed").value = scr;
+    document.getElementById("valScrollSpeed").textContent = `${scr}%`;
+    const adz = r.arrow_deadzone ?? 150;
+    document.getElementById("rngArrowDz").value = adz;
+    document.getElementById("valArrowDz").textContent = adz;
+    document.getElementById("selArrowClick").value = String(r.arrow_click_mode ?? 0);
   }
   if (l) {
     document.getElementById("rngTapTerm").value = l.tapping_term;
@@ -1446,6 +1553,8 @@ setInterval(async () => {
     document.querySelectorAll(".layer-btn").forEach(b => b.classList.toggle("hw-live", Number(b.dataset.layer) === top));
     if (st.right.joystick) {
       const j = st.right.joystick;
+      const modeNames = ["Mouse Cursor", "Arrow Keys (↑↓←→)", "Scroll Wheel", "Disabled"];
+      document.getElementById("liveJoyMode").textContent = modeNames[j.mode ?? 0] || "Mouse Cursor";
       document.getElementById("liveX").textContent = j.raw_x;
       document.getElementById("liveY").textContent = j.raw_y;
       document.getElementById("liveSw").textContent = j.sw ? "PRESSED (Click)" : "Released";
@@ -1510,7 +1619,7 @@ document.getElementById("btnApplyBuilder").onclick = () => {
   writeKey(state.selected.side, state.activeLayer, state.selected.row, state.selected.col, kc).catch(e => toast(e.message, true));
 };
 
-["rngSpeed","rngDeadzone","rngThrottle","rngTapTerm","rngBright"].forEach(id => {
+["rngSpeed","rngDeadzone","rngThrottle","rngTapTerm","rngBright","rngScrollSpeed","rngArrowDz"].forEach(id => {
   document.getElementById(id).oninput = e => {
     const v = e.target.value;
     if (id === "rngSpeed") document.getElementById("valSpeed").textContent = `${v}%`;
@@ -1518,6 +1627,8 @@ document.getElementById("btnApplyBuilder").onclick = () => {
     if (id === "rngThrottle") document.getElementById("valThrottle").textContent = `${v} ms`;
     if (id === "rngTapTerm") document.getElementById("valTapTerm").textContent = `${v} ms`;
     if (id === "rngBright") document.getElementById("valBright").textContent = `${v}%`;
+    if (id === "rngScrollSpeed") document.getElementById("valScrollSpeed").textContent = `${v}%`;
+    if (id === "rngArrowDz") document.getElementById("valArrowDz").textContent = v;
   };
 });
 
@@ -1534,12 +1645,19 @@ document.getElementById("btnApplyMouse").onclick = async () => {
       joy_click_btn: Number(document.getElementById("selClickBtn").value),
       joy_invert_x: document.getElementById("chkInvX").checked,
       joy_invert_y: document.getElementById("chkInvY").checked,
+      joy_x_center: Number(document.getElementById("numCenterX").value),
+      joy_y_center: Number(document.getElementById("numCenterY").value),
+      joy_layer_modes: [0, 1, 2, 3].map(i => Number(document.getElementById(`selJoyMode${i}`).value)),
+      scroll_speed_pct: Number(document.getElementById("rngScrollSpeed").value),
+      arrow_deadzone: Number(document.getElementById("rngArrowDz").value),
+      arrow_click_mode: Number(document.getElementById("selArrowClick").value),
     });
-    toast("Mouse settings saved to EEPROM");
+    applyCfgToForm();
+    toast("Mouse, center & per-layer joystick settings saved to EEPROM");
   } catch (e) { toast(e.message, true); }
 };
 
-document.getElementById("btnCalibrate").onclick = async () => {
+async function calibrateJoystickNow() {
   try {
     let cx, cy;
     if (state.mode === "http") {
@@ -1551,10 +1669,16 @@ document.getElementById("btnCalibrate").onclick = async () => {
     }
     document.getElementById("cfgCenterX").textContent = cx;
     document.getElementById("cfgCenterY").textContent = cy;
+    document.getElementById("numCenterX").value = cx;
+    document.getElementById("numCenterY").value = cy;
     if (state.configs.right) { state.configs.right.joy_x_center = cx; state.configs.right.joy_y_center = cy; }
-    toast(`Calibrated center: X=${cx}, Y=${cy}`);
+    drawJoystickCanvas(cx, cy, false);
+    toast(`Calibrated & saved center in EEPROM: X=${cx}, Y=${cy}`);
   } catch (e) { toast(e.message, true); }
-};
+}
+
+document.getElementById("btnCalibrate").onclick = calibrateJoystickNow;
+document.getElementById("btnCalibrateMonitor").onclick = calibrateJoystickNow;
 
 document.getElementById("btnPollLive").onclick = e => {
   state.pollLive = !state.pollLive;

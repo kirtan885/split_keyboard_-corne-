@@ -274,6 +274,13 @@ static void format_keycode_label(uint16_t kc, uint8_t top, uint8_t row, uint8_t 
         case KC_LSFT: snprintf(out, len, "SFT "); return;
         case KC_LALT: snprintf(out, len, "ALT "); return;
         case KC_LGUI: snprintf(out, len, "WIN "); return;
+        case QK_MOUSE_BUTTON_1:  snprintf(out, len, "MB1 "); return;
+        case QK_MOUSE_BUTTON_2:  snprintf(out, len, "MB2 "); return;
+        case QK_MOUSE_BUTTON_3:  snprintf(out, len, "MB3 "); return;
+        case QK_MOUSE_WHEEL_UP:   snprintf(out, len, "WUP "); return;
+        case QK_MOUSE_WHEEL_DOWN: snprintf(out, len, "WDN "); return;
+        case QK_MOUSE_WHEEL_LEFT: snprintf(out, len, "WLF "); return;
+        case QK_MOUSE_WHEEL_RIGHT:snprintf(out, len, "WRT "); return;
         case KC_CAPS: snprintf(out, len, "CAP "); return;
         case KC_HOME: snprintf(out, len, "HOM "); return;
         case KC_END:  snprintf(out, len, "END "); return;
@@ -762,6 +769,13 @@ static void format_grid_cell(uint16_t kc, char out[3]) {
         case KC_LSFT: s = "SF"; break;
         case KC_LALT: s = "AL"; break;
         case KC_LGUI: s = "WN"; break;
+        case QK_MOUSE_BUTTON_1:   s = "B1"; break;
+        case QK_MOUSE_BUTTON_2:   s = "B2"; break;
+        case QK_MOUSE_BUTTON_3:   s = "B3"; break;
+        case QK_MOUSE_WHEEL_UP:   s = "WU"; break;
+        case QK_MOUSE_WHEEL_DOWN: s = "WD"; break;
+        case QK_MOUSE_WHEEL_LEFT: s = "WL"; break;
+        case QK_MOUSE_WHEEL_RIGHT:s = "WR"; break;
         case QK_BOOT: s = "RS"; break;
         default:      s = "KY"; break;
     }

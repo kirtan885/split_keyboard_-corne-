@@ -26,6 +26,8 @@ enum studio_cmds {
     CMD_SET_CFG        = 0x05,
     CMD_CAL_JOYSTICK   = 0x06,
     CMD_RESET_DEFAULTS = 0x07,
+    CMD_GET_EXT        = 0x08,
+    CMD_SET_EXT        = 0x09,
 };
 
 static uint8_t  local_layers;
@@ -181,6 +183,7 @@ static void handle_studio_packet(const uint8_t *data) {
             rsp[12] = (uint8_t)(jy & 0xFF);
             rsp[13] = (uint8_t)(jy >> 8);
             rsp[14] = jsw ? 1 : 0;
+            rsp[15] = rightcorne_get_active_joy_mode();
             break;
         }
         case CMD_GET_LAYER: {
@@ -256,6 +259,21 @@ static void handle_studio_packet(const uint8_t *data) {
             sync_dirty     = true;
             layer_state_set((layer_state_t)compute_combined_layers());
             rsp[3] = 1;
+            break;
+        }
+        case CMD_GET_EXT: {
+            const studio_ext_cfg_t *ext = rightcorne_get_ext_cfg();
+            rsp[3] = sizeof(studio_ext_cfg_t);
+            memcpy(&rsp[4], ext, sizeof(studio_ext_cfg_t));
+            break;
+        }
+        case CMD_SET_EXT: {
+            if (data[3] == sizeof(studio_ext_cfg_t)) {
+                studio_ext_cfg_t next;
+                memcpy(&next, &data[4], sizeof(studio_ext_cfg_t));
+                rightcorne_set_ext_cfg(&next);
+                rsp[3] = 1;
+            }
             break;
         }
         default:
