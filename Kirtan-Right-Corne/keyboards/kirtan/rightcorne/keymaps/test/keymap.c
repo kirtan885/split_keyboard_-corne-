@@ -1,3 +1,6 @@
+// Copyright 2026 Kirtan
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 #include QMK_KEYBOARD_H
 
 // Matrix wiring verification keymap: types A-X in (row, col) order.

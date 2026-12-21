@@ -1,3 +1,6 @@
+// Copyright 2026 Kirtan
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 #pragma once
 #include "progmem.h"
 static const uint8_t PROGMEM spotify_frames[4][32] = {

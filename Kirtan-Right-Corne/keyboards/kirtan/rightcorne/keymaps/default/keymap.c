@@ -1,5 +1,9 @@
+// Copyright 2026 Kirtan
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 #include QMK_KEYBOARD_H
 #include "raw_hid.h"
+#include "rightcorne.h"
 
 enum layers {
     BASE,
@@ -74,10 +78,11 @@ static uint8_t compute_combined_layers(void) {
 
 static void update_rgb_if_needed(void) {
     uint8_t top = get_highest_layer(layer_state);
-    uint16_t desired = ((uint16_t)rgb_key_down << 8) | top;
+    bool active = rgb_key_down || rightcorne_joystick_button_down();
+    uint16_t desired = ((uint16_t)active << 8) | top;
     if (desired == last_rgb_state) return;
     last_rgb_state = desired;
-    if (rgb_key_down) {
+    if (active) {
         rgblight_setrgb(0, 24, 0);
         return;
     }

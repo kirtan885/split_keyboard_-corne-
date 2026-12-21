@@ -5,10 +5,17 @@ Works independently over a second USB cable alongside Kirtan-Queue-Test on the
 left half (no TRRS/wire between halves).
 
 BOARD & WIRING (verified on physical right half)
-- Target: YD-RP2040 (RP2040_FLASH_GENERIC_03H, RGB LED on GP23)
+- Target: Probots YD-RP2040 (RP2040_FLASH_GENERIC_03H, RGB LED on GP23)
 - Rows: GP6, GP7, GP8, GP9
 - Cols (left-to-right physical order): GP10, GP11, GP12, GP15, GP14, GP13
 - Diode direction: COL2ROW
+- Analog Thumbstick Mouse (3.3 V only, VREF linked to 3V3):
+  - VCC -> 3V3 (pin 36, NEVER 5 V!)
+  - GND -> GND (pin 33 / 38)
+  - VRX -> GP26 (ADC0, pin 31 — calibrated 1018/512/5, X inverted for +X right)
+  - VRY -> GP27 (ADC1, pin 32 — calibrated 5/502/1018)
+  - SW  -> GP28 (pin 34 — Mouse Left Click, 20 ms debounce)
+  - Deadzone: +/-14 counts; first ADC sample discarded after mux switch, 4x average
 
 FLASHING & LAYER SYNC (BOTH HALVES)
 1. Unplug the other half while flashing so only one board is in BOOT mode.
@@ -19,6 +26,8 @@ FLASHING & LAYER SYNC (BOTH HALVES)
 5. Double-click START-SPLIT-SYNC.bat (runs silently in background & auto-starts
    on Windows login) so Layer 1 (Symbols), Layer 2 (Nav), and FN sync live
    between left and right halves with no wire between them!
+6. Move the right thumbstick to control the mouse cursor; press the stick (SW)
+   for Mouse Left Click (hold SW while tilting to drag).
 
 RIGHT-HALF LAYOUT (from uploaded Corne map)
 - Layer 0 (BASE):

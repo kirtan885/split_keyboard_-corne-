@@ -1,3 +1,6 @@
+// Copyright 2026 Kirtan
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 #pragma once
 
 // Standard SPI read boot stage for the YD board's external flash.
