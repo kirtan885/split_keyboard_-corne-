@@ -2,15 +2,18 @@
 import ctypes
 from ctypes import wintypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
 import json
 import logging
 from logging.handlers import RotatingFileHandler
+import mimetypes
 from pathlib import Path
 import queue
 import struct
 import threading
 import time
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
+import zipfile
 
 import hid
 
@@ -379,9 +382,45 @@ class BridgeRuntime:
 
 
 RUNTIME = BridgeRuntime()
-STUDIO_HTML_PATH = Path(__file__).resolve().parent.parent / "Keyboard-Studio.html"
+BRIDGE_DIR = Path(__file__).resolve().parent
+STUDIO_HTML_PATH = BRIDGE_DIR.parent / "Keyboard-Studio.html"
+REPO_ROOT = BRIDGE_DIR.parent.parent
 SAVED_LAYOUTS_PATH = Path(__file__).resolve().with_name("saved_layouts.json")
 LAYOUTS_LOCK = threading.Lock()
+
+SKIP_DIRS = {".git", "__pycache__", ".venv", "qmk_firmware"}
+SKIP_NAMES = {"saved_layouts.json", "Thumbs.db", "desktop.ini"}
+ALLOWED_EXTS = {".uf2", ".apk", ".py", ".bat", ".zip", ".html", ".txt", ".md", ".json", ".c", ".h", ".xml", ".java", ".mk"}
+
+
+def is_downloadable_file(p: Path) -> bool:
+    if not p.is_file():
+        return False
+    if p.name in SKIP_NAMES or ".log" in p.name.lower() and p.name.endswith((".log", ".log.1", ".log.2")):
+        return False
+    try:
+        rel = p.resolve().relative_to(REPO_ROOT.resolve())
+    except ValueError:
+        return False
+    if any(part in SKIP_DIRS for part in rel.parts):
+        return False
+    return (p.suffix.lower() in ALLOWED_EXTS) or (p.name == "rules.mk")
+
+
+def list_repo_files():
+    items = []
+    root = REPO_ROOT.resolve()
+    for p in sorted(root.rglob("*")):
+        if is_downloadable_file(p):
+            rel = p.relative_to(root).as_posix()
+            items.append({
+                "path": rel,
+                "name": p.name,
+                "size": p.stat().st_size,
+                "ext": p.suffix.lower() or p.name,
+                "top": rel.split("/", 1)[0],
+            })
+    return items
 
 
 def load_saved_layouts():
@@ -468,8 +507,59 @@ def make_http_handler():
                             "GET /api/layouts",
                             "POST /api/layouts",
                             "DELETE /api/layouts/{id}",
+                            "GET /api/files",
+                            "GET /downloads/{relpath}",
+                            "GET /downloads-zip/{folder}",
                         ],
                     })
+                    return
+
+                if path == "/api/files":
+                    self.send_json(200, {
+                        "repo": "https://github.com/kirtan885/split_keyboard_-corne-",
+                        "files": list_repo_files(),
+                    })
+                    return
+
+                if path.startswith("/downloads/"):
+                    rel = unquote(path[len("/downloads/"):]).lstrip("/")
+                    target = (REPO_ROOT / rel).resolve()
+                    if not is_downloadable_file(target):
+                        self.send_json(404, {"error": f"Download not found: {rel}"})
+                        return
+                    data = target.read_bytes()
+                    ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+                    self.send_response(200)
+                    self.send_cors()
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Disposition", f'attachment; filename="{target.name}"')
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
+
+                if path.startswith("/downloads-zip/"):
+                    folder = unquote(path[len("/downloads-zip/"):]).strip("/")
+                    if not folder or "/" in folder or folder in SKIP_DIRS:
+                        self.send_json(404, {"error": f"Invalid archive folder: {folder}"})
+                        return
+                    target_dir = (REPO_ROOT / folder).resolve()
+                    if not target_dir.is_dir() or target_dir.parent != REPO_ROOT.resolve():
+                        self.send_json(404, {"error": f"Folder not found: {folder}"})
+                        return
+                    buf = io.BytesIO()
+                    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                        for f in sorted(target_dir.rglob("*")):
+                            if is_downloadable_file(f):
+                                zf.write(f, f.relative_to(REPO_ROOT.resolve()).as_posix())
+                    data = buf.getvalue()
+                    self.send_response(200)
+                    self.send_cors()
+                    self.send_header("Content-Type", "application/zip")
+                    self.send_header("Content-Disposition", f'attachment; filename="{folder}.zip"')
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
                     return
 
                 if path == "/api/layouts":

@@ -348,6 +348,65 @@
     padding-top: 10px;
     border-top: 1px solid var(--border);
   }
+  .dl-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 14px;
+  }
+  .dl-card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .dl-card.featured {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.35);
+  }
+  .dl-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .dl-head strong { font-size: 14px; color: var(--text); }
+  .dl-tag {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #1e293b;
+    color: var(--accent-2);
+    white-space: nowrap;
+  }
+  .dl-tag.best { background: #1d4ed8; color: #fff; }
+  .dl-links { display: flex; flex-wrap: wrap; gap: 6px; }
+  a.dl-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    text-decoration: none;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 9px;
+    border-radius: 7px;
+    color: var(--text);
+    background: #21262d;
+    border: 1px solid #3b424c;
+    transition: border-color .12s, background .12s;
+  }
+  a.dl-btn:hover { background: #2d3440; border-color: var(--accent-2); }
+  a.dl-btn.primary { background: var(--accent); border-color: #2563eb; color: #fff; }
+  a.dl-btn.primary:hover { background: #2563eb; }
+  .file-table-wrap { max-height: 360px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+  table.file-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.file-tbl th, table.file-tbl td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); }
+  table.file-tbl th { background: var(--panel-2); color: var(--muted); position: sticky; top: 0; }
+  table.file-tbl tr:hover td { background: rgba(34, 211, 238, 0.05); }
 </style>
 </head>
 <body>
@@ -375,6 +434,7 @@
   <button class="tab" data-tab="mouse">Joystick Mouse</button>
   <button class="tab" data-tab="tuning">RGB, Timing & OLED</button>
   <button class="tab" data-tab="api">REST API & Reset</button>
+  <button class="tab" data-tab="downloads">Downloads & Firmware Archive</button>
 </div>
 
 <div class="wrap">
@@ -688,6 +748,9 @@ DELETE /api/layouts/{id}
 POST /api/mouse/calibrate
 GET  /api/export
 POST /api/import
+GET  /api/files
+GET  /downloads/{relpath}
+GET  /downloads-zip/{folder}
 POST /api/reset/{left|right|both}</pre>
         <p class="muted" style="margin-top:12px;">Example curl command:</p>
         <pre>curl -X POST http://127.0.0.1:8765/api/config/right -H "Content-Type: application/json" -d "{\"mouse_speed_pct\": 150}"</pre>
@@ -696,6 +759,63 @@ POST /api/reset/{left|right|both}</pre>
           <button id="btnResetRight" class="danger">Reset Right EEPROM</button>
           <button id="btnResetBoth" class="danger">Reset Both Halves</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DOWNLOADS & ARCHIVE TAB -->
+  <div id="tab-downloads" class="view">
+    <div class="card">
+      <h2>
+        <span>All Firmware Versions, Software, Bridges & Downloads</span>
+        <span id="dlSourceBadge" class="pill"><span class="dot"></span>Checking Local / GitHub Source...</span>
+      </h2>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;">
+        <div class="muted">Every firmware <code>.uf2</code>, full <code>.zip</code> bundle, Android <code>.apk</code>, Python USB bridge, and source file from the entire build history — served straight from your local bridge when running, with automatic GitHub raw fallback.</div>
+        <div class="dl-links">
+          <a class="dl-btn primary" href="https://github.com/kirtan885/split_keyboard_-corne-" target="_blank" rel="noopener">GitHub Repo</a>
+          <a class="dl-btn" href="https://github.com/kirtan885/split_keyboard_-corne-/releases" target="_blank" rel="noopener">All GitHub Tags/Releases</a>
+          <a class="dl-btn" href="https://github.com/kirtan885/split_keyboard_-corne-/archive/refs/heads/main.zip" target="_blank" rel="noopener">Full Repo ZIP (GitHub)</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>1. Complete Dual-USB Split Editions (Left + Right .UF2 & Complete ZIPs)</h2>
+      <div class="dl-grid" id="dlEditionsGrid"></div>
+    </div>
+
+    <div class="card">
+      <h2>2. Companion Software, PC Bridges, Android App & Tools</h2>
+      <div class="dl-grid" id="dlSoftwareGrid"></div>
+    </div>
+
+    <div class="card">
+      <h2>3. All Earlier Firmware & Hardware Bring-Up Versions (v0.1 – v0.9)</h2>
+      <div class="dl-grid" id="dlArchiveGrid"></div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>4. Complete Repository File Explorer (<span id="dlFileCount">0</span> files)</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <select id="dlExtFilter">
+            <option value="ALL">All File Types</option>
+            <option value=".uf2">Firmware (.uf2)</option>
+            <option value=".zip">Zip Bundles (.zip)</option>
+            <option value=".apk">Android App (.apk)</option>
+            <option value="SCRIPT">Bridges & Scripts (.py / .bat)</option>
+            <option value="SRC">QMK C / Config (.c / .h / .json / rules.mk)</option>
+            <option value="DOC">Web UI & Docs (.html / .txt / .md)</option>
+          </select>
+          <input id="dlSearch" type="text" placeholder="Filter files (e.g. uf2, apk, rightcorne, spotify...)" style="min-width:240px;">
+        </div>
+      </h2>
+      <div class="file-table-wrap">
+        <table class="file-tbl">
+          <thead><tr><th>File Path</th><th>Edition / Folder</th><th>Size</th><th>Download</th></tr></thead>
+          <tbody id="dlFileRows"></tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -1933,6 +2053,290 @@ renderKeyboards();
 applyCfgToForm();
 drawJoystickCanvas(512, 502, false);
 fetchCustomLayouts();
+
+// ---------- Downloads & Firmware Archive ----------
+const GH_REPO = "https://github.com/kirtan885/split_keyboard_-corne-";
+let bridgeDownloadReady = false;
+let repoFilesCache = [];
+
+function dlHref(relPath) {
+  const clean = relPath.replace(/^\/+/, "");
+  return bridgeDownloadReady
+    ? `${API_BASE}/downloads/${encodeURI(clean)}`
+    : `${GH_REPO}/raw/main/${encodeURI(clean)}`;
+}
+
+function zipHref(folder) {
+  return bridgeDownloadReady
+    ? `${API_BASE}/downloads-zip/${encodeURIComponent(folder)}`
+    : `${GH_REPO}/tree/main/${encodeURIComponent(folder)}`;
+}
+
+function ghBlob(relPath) {
+  return `${GH_REPO}/blob/main/${encodeURI(relPath.replace(/^\/+/, ""))}`;
+}
+
+const DL_EDITIONS = [
+  {
+    title: "Changeable-Layout-Studio (v3.4 · Latest)",
+    tag: "Recommended",
+    best: true,
+    desc: "Zero-reflash EEPROM Studio edition: edit all 4 layers live, Mouse & Scroll keys, per-layer Joystick (FN=Arrows, Base=Mouse, Scroll Wheel), 16x calibrator, OLED & Spotify/Queue.",
+    links: [
+      { label: "Left UF2 (v3.4)", path: "Changeable-Layout-Studio/Left-Keyboard/left-queue-test.uf2", primary: true },
+      { label: "Right UF2 (v3.4)", path: "Changeable-Layout-Studio/Right-Keyboard/kirtan_rightcorne_default.uf2", primary: true },
+      { label: "Right Matrix A-X UF2", path: "Changeable-Layout-Studio/Right-Keyboard/kirtan_rightcorne_test.uf2" },
+      { label: "Complete Folder (.zip)", zip: "Changeable-Layout-Studio" },
+    ],
+  },
+  {
+    title: "With-Joystick (v2.0 · Static Firmware)",
+    tag: "Tag v2.0",
+    desc: "Fixed static firmware with analog thumbstick mouse & left click, J+K=Esc, Raw HID layer sync, and left OLED/Spotify — completely separate without Studio EEPROM.",
+    links: [
+      { label: "Left UF2 (v2.0)", path: "With-Joystick/Left-Keyboard/left-queue-test.uf2", primary: true },
+      { label: "Right UF2 (v2.0)", path: "With-Joystick/Right-Keyboard/kirtan_rightcorne_default.uf2", primary: true },
+      { label: "Right Matrix A-X UF2", path: "With-Joystick/Right-Keyboard/kirtan_rightcorne_test.uf2" },
+      { label: "Bridge (.py)", path: "With-Joystick/Layer-Sync-Bridge/split_sync_bridge.py" },
+      { label: "Complete Folder (.zip)", zip: "With-Joystick" },
+    ],
+  },
+  {
+    title: "Without-Joystick (v1.0 · Pure Keyboard)",
+    tag: "Tag v1.0",
+    desc: "Clean pre-joystick baseline for builds with no analog stick / no ADC driver. Pure dual-USB split Corne keyboard + Raw HID sync + OLED + Spotify mode.",
+    links: [
+      { label: "Left UF2 (v1.0)", path: "Without-Joystick/Left-Keyboard/left-queue-test.uf2", primary: true },
+      { label: "Right UF2 (v1.0)", path: "Without-Joystick/Right-Keyboard/kirtan_rightcorne_default.uf2", primary: true },
+      { label: "Right Matrix A-X UF2", path: "Without-Joystick/Right-Keyboard/kirtan_rightcorne_test.uf2" },
+      { label: "Bridge (.py)", path: "Without-Joystick/Layer-Sync-Bridge/split_sync_bridge.py" },
+      { label: "Complete Folder (.zip)", zip: "Without-Joystick" },
+    ],
+  },
+];
+
+const DL_SOFTWARE = [
+  {
+    title: "Windows Sync Bridge & Studio API (v3.4)",
+    tag: "PC Required",
+    best: true,
+    desc: "Syncs layers between both USB halves (0x4B36 <-> 0x4B38), hosts http://127.0.0.1:8765 REST API, serves Keyboard-Studio.html, and stores saved_layouts.json.",
+    links: [
+      { label: "split_sync_bridge.py", path: "Changeable-Layout-Studio/Layer-Sync-Bridge/split_sync_bridge.py", primary: true },
+      { label: "START-SPLIT-SYNC.bat", path: "Changeable-Layout-Studio/Layer-Sync-Bridge/START-SPLIT-SYNC.bat", primary: true },
+      { label: "Keyboard-Studio.html", path: "Changeable-Layout-Studio/Keyboard-Studio.html" },
+      { label: "Studio README.txt", path: "Changeable-Layout-Studio/README.txt" },
+    ],
+  },
+  {
+    title: "Android Spotify & Queue App (.APK)",
+    tag: "Android",
+    desc: "Plays Spotify metadata & queue lines onto your Left RP2040 128x64 OLED over USB-OTG and receives queue/playback commands.",
+    links: [
+      { label: "Kirtan-Music-Queue.apk", path: "Kirtan-Queue-Test/Kirtan-Music-Queue.apk", primary: true },
+      { label: "Full Bundle + Java Src (.zip)", path: "Kirtan-Queue-Test.zip" },
+      { label: "READ-ME.txt", path: "Kirtan-Queue-Test/READ-ME.txt" },
+    ],
+  },
+  {
+    title: "Windows Spotify OLED Bridge",
+    tag: "Windows Audio",
+    desc: "Feeds currently playing Windows Spotify track/artist/progress over Raw HID to the Left OLED (run alongside split_sync_bridge.py).",
+    links: [
+      { label: "spotify_bridge.py", path: "Kirtan-Music-Mode/Kirtan-Music-Mode/spotify_bridge.py", primary: true },
+      { label: "SETUP-AND-START.bat", path: "Kirtan-Music-Mode/Kirtan-Music-Mode/SETUP-AND-START.bat" },
+      { label: "Kirtan-Music-Mode.zip", path: "Kirtan-Music-Mode.zip" },
+    ],
+  },
+  {
+    title: "Pico RGB Web-Serial Test Tool",
+    tag: "Web Serial",
+    desc: "Standalone CircuitPython GP23 RGB test utility and HTML Web Serial color controller from the early Pico bring-up.",
+    links: [
+      { label: "controller.html", path: "Pico-RGB-20261209-173527/controller.html", primary: true },
+      { label: "code.py", path: "Pico-RGB-20261209-173527/code.py" },
+      { label: "boot.py", path: "Pico-RGB-20261209-173527/boot.py" },
+      { label: "Folder (.zip)", zip: "Pico-RGB-20261209-173527" },
+    ],
+  },
+];
+
+const DL_ARCHIVE = [
+  {
+    title: "v0.9 · Kirtan-Queue-Test",
+    tag: "Left Spotify Queue",
+    desc: "Added Android Spotify Queue mode on Left half + APK + queue OLED views.",
+    links: [
+      { label: "left-queue-test.uf2", path: "Kirtan-Queue-Test/left-queue-test.uf2", primary: true },
+      { label: "Kirtan-Queue-Test.zip", path: "Kirtan-Queue-Test.zip" },
+    ],
+  },
+  {
+    title: "v0.8 · Kirtan-Music-Mode",
+    tag: "Spotify Player OLED",
+    desc: "Full 128x64 Spotify player UI with animated visualizer & track progress bar.",
+    links: [
+      { label: "left-music-fixed.uf2", path: "Kirtan-Music-Mode/Kirtan-Music-Mode/left-music-fixed.uf2", primary: true },
+      { label: "Kirtan-Music-Mode.zip", path: "Kirtan-Music-Mode.zip" },
+    ],
+  },
+  {
+    title: "v0.7 · Left-Hold-Modifiers",
+    tag: "Thumb Hold Fix",
+    desc: "Introduced tap-hold Spotify/Symbols thumb modifier refinements.",
+    links: [
+      { label: "left-spotify-hold.uf2", path: "Left-Hold-Modifiers/Left-Hold-Modifiers/left-spotify-hold.uf2", primary: true },
+      { label: "Left-Hold-Modifiers.zip", path: "Left-Hold-Modifiers.zip" },
+    ],
+  },
+  {
+    title: "v0.6 · Kirtan-Left-Spotify",
+    tag: "Media Control",
+    desc: "Early left keyboard + Spotify bridge prototype firmware.",
+    links: [
+      { label: "left-spotify.uf2", path: "Kirtan-Left-Spotify/Kirtan-Left-Spotify/left-spotify.uf2", primary: true },
+      { label: "left-keyboard.uf2", path: "Kirtan-Left-Spotify/Kirtan-Left-Spotify/left-keyboard.uf2" },
+      { label: "Kirtan-Left-Spotify.zip", path: "Kirtan-Left-Spotify.zip" },
+    ],
+  },
+  {
+    title: "v0.5 · Kirtan-Left-Rotated",
+    tag: "OLED 180°",
+    desc: "180-degree rotated SSD1306 OLED orientation validation firmware.",
+    links: [
+      { label: "left-rotated-oled.uf2", path: "Kirtan-Left-Rotated/Kirtan-Left-Rotated/left-rotated-oled.uf2", primary: true },
+      { label: "Kirtan-Left-Rotated.zip", path: "Kirtan-Left-Rotated.zip" },
+    ],
+  },
+  {
+    title: "v0.4 · Kirtan-Left-4x6-Test",
+    tag: "4x6 Matrix Bring-up",
+    desc: "First full 4x6 Left half wiring & switch test QMK build.",
+    links: [
+      { label: "kirtan_lefttest_default.uf2", path: "Kirtan-Left-4x6-Test/Kirtan-Left-4x6-Test/kirtan_lefttest_default.uf2", primary: true },
+      { label: "Kirtan-Left-4x6-Test.zip", path: "Kirtan-Left-4x6-Test.zip" },
+    ],
+  },
+  {
+    title: "v0.3 · Kirtan-QMK-OLED",
+    tag: "4x4 + OLED",
+    desc: "First QMK I2C SSD1306 OLED bring-up on 4x4 bench matrix.",
+    links: [
+      { label: "kirtan_keypad_oled.uf2", path: "Kirtan-QMK-OLED/Kirtan-QMK-OLED/kirtan_keypad_oled.uf2", primary: true },
+      { label: "Kirtan-QMK-OLED.zip", path: "Kirtan-QMK-OLED.zip" },
+    ],
+  },
+  {
+    title: "v0.2 · Kirtan-4x4-QMK-Test",
+    tag: "First QMK Build",
+    desc: "Initial 4x4 matrix QMK verification firmware.",
+    links: [
+      { label: "kirtan_keypad4x4_default.uf2", path: "Kirtan-4x4-QMK-Test/kirtan_keypad4x4_default.uf2", primary: true },
+      { label: "Kirtan-4x4-QMK-Test.zip", path: "Kirtan-4x4-QMK-Test.zip" },
+    ],
+  },
+  {
+    title: "v0.1 · Pico-OLED-test",
+    tag: "CircuitPython Test",
+    desc: "Earliest CircuitPython SSD1306 I2C OLED display hardware test.",
+    links: [
+      { label: "Pico-OLED-test.zip", path: "Pico-OLED-test.zip", primary: true },
+      { label: "code.py", path: "Pico-OLED-test/code.py" },
+    ],
+  },
+];
+
+function renderDlCards(hostId, items) {
+  const host = document.getElementById(hostId);
+  if (!host) return;
+  host.innerHTML = "";
+  for (const item of items) {
+    const card = document.createElement("div");
+    card.className = "dl-card" + (item.best ? " featured" : "");
+    const btns = item.links.map(l => {
+      const url = l.zip ? zipHref(l.zip) : dlHref(l.path);
+      const isZipDir = Boolean(l.zip && !bridgeDownloadReady);
+      const cls = "dl-btn" + (l.primary ? " primary" : "");
+      return `<a class="${cls}" href="${url}" ${isZipDir ? 'target="_blank" rel="noopener"' : "download"}>${l.label}</a>`;
+    }).join("");
+    card.innerHTML = `
+      <div>
+        <div class="dl-head">
+          <strong>${item.title}</strong>
+          <span class="dl-tag ${item.best ? "best" : ""}">${item.tag}</span>
+        </div>
+        <p class="muted" style="margin:6px 0 0;">${item.desc}</p>
+      </div>
+      <div class="dl-links">${btns}</div>
+    `;
+    host.appendChild(card);
+  }
+}
+
+function fmtBytes(n) {
+  if (n >= 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${n} B`;
+}
+
+function renderRepoFiles() {
+  const tbody = document.getElementById("dlFileRows");
+  const countEl = document.getElementById("dlFileCount");
+  if (!tbody) return;
+  const q = (document.getElementById("dlSearch")?.value || "").trim().toLowerCase();
+  const extF = document.getElementById("dlExtFilter")?.value || "ALL";
+  const rows = repoFilesCache.filter(f => {
+    if (q && !f.path.toLowerCase().includes(q)) return false;
+    if (extF === ".uf2" || extF === ".zip" || extF === ".apk") return f.ext === extF;
+    if (extF === "SCRIPT") return f.ext === ".py" || f.ext === ".bat";
+    if (extF === "SRC") return [".c", ".h", ".json", ".mk", "rules.mk", ".java", ".xml"].includes(f.ext);
+    if (extF === "DOC") return [".html", ".txt", ".md"].includes(f.ext);
+    return true;
+  });
+  if (countEl) countEl.textContent = rows.length;
+  tbody.innerHTML = rows.map(f => `
+    <tr>
+      <td><code>${f.path}</code></td>
+      <td>${f.top}</td>
+      <td>${fmtBytes(f.size)}</td>
+      <td>
+        <div class="dl-links">
+          <a class="dl-btn primary" href="${dlHref(f.path)}" download>Download</a>
+          <a class="dl-btn" href="${ghBlob(f.path)}" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </td>
+    </tr>
+  `).join("") || `<tr><td colspan="4" class="muted">No matching files found (start START-SPLIT-SYNC.bat to index all local repository files).</td></tr>`;
+}
+
+async function initDownloadsSection() {
+  try {
+    const res = await apiFetch("/api/files");
+    bridgeDownloadReady = true;
+    repoFilesCache = Array.isArray(res.files) ? res.files : [];
+    setPill("dlSourceBadge", "ok", `Local Bridge + GitHub Ready (${repoFilesCache.length} files)`);
+  } catch {
+    bridgeDownloadReady = false;
+    setPill("dlSourceBadge", "warn", "Offline Mode: Direct GitHub Raw Downloads");
+    repoFilesCache = [...DL_EDITIONS, ...DL_SOFTWARE, ...DL_ARCHIVE].flatMap(card =>
+      card.links.filter(l => l.path).map(l => ({
+        path: l.path,
+        name: l.path.split("/").pop(),
+        size: 0,
+        ext: "." + (l.path.split(".").pop() || "").toLowerCase(),
+        top: l.path.split("/")[0],
+      }))
+    );
+  }
+  renderDlCards("dlEditionsGrid", DL_EDITIONS);
+  renderDlCards("dlSoftwareGrid", DL_SOFTWARE);
+  renderDlCards("dlArchiveGrid", DL_ARCHIVE);
+  renderRepoFiles();
+}
+
+document.getElementById("dlSearch")?.addEventListener("input", renderRepoFiles);
+document.getElementById("dlExtFilter")?.addEventListener("change", renderRepoFiles);
+
+initDownloadsSection();
 syncAll();
 </script>
 </body>
