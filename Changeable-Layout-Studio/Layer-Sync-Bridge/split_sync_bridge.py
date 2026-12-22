@@ -1,21 +1,33 @@
-"""Sync QMK layers/one-shot state via Raw HID and serve Keyboard Studio REST API."""
-import ctypes
-from ctypes import wintypes
+"""Sync QMK layers/one-shot state via Raw HID and serve Keyboard Studio REST API.
+Cross-platform support: Windows, macOS, and Linux (hidapi + Linux /dev/hidraw fallback).
+"""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
 import logging
 from logging.handlers import RotatingFileHandler
 import mimetypes
+import os
 from pathlib import Path
 import queue
 import struct
+import sys
+import tempfile
 import threading
 import time
 from urllib.parse import unquote, urlparse
 import zipfile
 
-import hid
+if sys.platform == "win32":
+    import ctypes
+    from ctypes import wintypes
+else:
+    import fcntl
+
+try:
+    import hid
+except ImportError:
+    hid = None
 
 VENDOR_ID = 0xFEED
 LEFT_PID = 0x4B36
@@ -52,28 +64,98 @@ LOGGER = logging.getLogger("split_sync")
 
 
 def acquire_single_instance():
-    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel.CreateMutexW.argtypes = (wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR)
-    kernel.CreateMutexW.restype = wintypes.HANDLE
-    handle = kernel.CreateMutexW(None, False, "Local\\KirtanSplitSyncBridge")
-    if not handle:
-        raise ctypes.WinError(ctypes.get_last_error())
-    if ctypes.get_last_error() == 183:
+    if sys.platform == "win32":
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.CreateMutexW.argtypes = (wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR)
+        kernel.CreateMutexW.restype = wintypes.HANDLE
+        handle = kernel.CreateMutexW(None, False, "Local\\KirtanSplitSyncBridge")
+        if not handle:
+            raise ctypes.WinError(ctypes.get_last_error())
+        if ctypes.get_last_error() == 183:
+            return None
+        return handle
+
+    lock_path = Path(tempfile.gettempdir()) / "kirtan_split_sync.lock"
+    fh = open(lock_path, "a+", encoding="utf-8")
+    try:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        fh.close()
         return None
-    return handle
+    fh.seek(0)
+    fh.truncate()
+    fh.write(str(os.getpid()))
+    fh.flush()
+    return fh
+
+
+class _LinuxHidrawDevice:
+    """Zero-dependency Linux /dev/hidraw wrapper matching hidapi's open/read/write interface."""
+
+    def __init__(self, dev_path):
+        self.fd = os.open(dev_path, os.O_RDWR | os.O_NONBLOCK)
+
+    def read(self, size=32):
+        try:
+            data = os.read(self.fd, max(64, size))
+        except BlockingIOError:
+            return []
+        if not data:
+            return []
+        # hidraw unnumbered report descriptors omit Report ID 0x00; strip only if 33 bytes
+        if len(data) == 33 and data[0] == 0:
+            data = data[1:]
+        return list(data[:size])
+
+    def write(self, data):
+        buf = bytes(data)
+        return os.write(self.fd, buf)
+
+    def close(self):
+        if self.fd is not None:
+            try:
+                os.close(self.fd)
+            finally:
+                self.fd = None
+
+
+def _open_linux_hidraw(pid):
+    sysfs_dir = Path("/sys/class/hidraw")
+    if not sysfs_dir.exists():
+        return None
+    target_id = f":{VENDOR_ID:08X}:{pid:08X}"
+    for node in sorted(sysfs_dir.iterdir()):
+        uevent = node / "device" / "uevent"
+        rdesc_path = node / "device" / "report_descriptor"
+        try:
+            uev_txt = uevent.read_text(encoding="utf-8", errors="ignore").upper()
+            if f"{VENDOR_ID:04X}:{pid:04X}" not in uev_txt and target_id not in uev_txt:
+                continue
+            rdesc = rdesc_path.read_bytes()
+            # QMK Raw HID descriptor starts with Usage Page (0xFF60: 06 60 FF) & Usage (0x61: 09 61)
+            if b"\x06\x60\xff\x09\x61" not in rdesc and b"\x06\x60\xff\x0a\x61\x00" not in rdesc:
+                continue
+            return _LinuxHidrawDevice(f"/dev/{node.name}")
+        except Exception:
+            continue
+    return None
 
 
 def open_raw_hid(pid):
-    matches = [
-        d for d in hid.enumerate(VENDOR_ID, pid)
-        if d["usage_page"] == USAGE_PAGE and d["usage"] == USAGE
-    ]
-    if not matches:
-        return None
-    dev = hid.device()
-    dev.open_path(matches[0]["path"])
-    dev.set_nonblocking(1)
-    return dev
+    if hid is not None:
+        matches = [
+            d for d in hid.enumerate(VENDOR_ID, pid)
+            if d["usage_page"] == USAGE_PAGE and d["usage"] == USAGE
+        ]
+        if not matches:
+            return None
+        dev = hid.device()
+        dev.open_path(matches[0]["path"])
+        dev.set_nonblocking(1)
+        return dev
+    if sys.platform.startswith("linux"):
+        return _open_linux_hidraw(pid)
+    raise RuntimeError("Python 'hidapi' package is not installed. Run: pip install hidapi")
 
 
 def send_packet(dev, pkt):
@@ -81,7 +163,7 @@ def send_packet(dev, pkt):
         return False
     padded = bytes(pkt[:32]).ljust(32, b"\0")
     written = dev.write(b"\0" + padded)
-    if written != 33:
+    if written < 32:
         raise OSError(f"HID write returned {written}")
     return True
 
@@ -390,7 +472,7 @@ LAYOUTS_LOCK = threading.Lock()
 
 SKIP_DIRS = {".git", "__pycache__", ".venv", "qmk_firmware"}
 SKIP_NAMES = {"saved_layouts.json", "Thumbs.db", "desktop.ini"}
-ALLOWED_EXTS = {".uf2", ".apk", ".exe", ".py", ".bat", ".zip", ".html", ".txt", ".md", ".json", ".c", ".h", ".xml", ".java", ".mk"}
+ALLOWED_EXTS = {".uf2", ".apk", ".exe", ".py", ".bat", ".sh", ".command", ".zip", ".html", ".txt", ".md", ".json", ".c", ".h", ".xml", ".java", ".mk"}
 
 
 def is_downloadable_file(p: Path) -> bool:

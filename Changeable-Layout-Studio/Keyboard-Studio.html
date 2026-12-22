@@ -955,7 +955,7 @@ POST /api/reset/{left|right|both}</pre>
             <option value=".zip">Zip Bundles (.zip)</option>
             <option value=".apk">Android App (.apk)</option>
             <option value=".exe">Portable Exe (.exe)</option>
-            <option value="SCRIPT">Bridges & Scripts (.exe / .py / .bat)</option>
+            <option value="SCRIPT">All OS Bridges (.exe / .bat / .command / .sh / .py)</option>
             <option value="SRC">QMK C / Config (.c / .h / .json / rules.mk)</option>
             <option value="DOC">Web UI & Docs (.html / .txt / .md)</option>
           </select>
@@ -1379,6 +1379,11 @@ async function webhidRpc(side, cmd, payload = []) {
   });
 }
 
+const webhidLastLayer = {
+  left: new Uint8Array([0x4C, 0]),
+  right: new Uint8Array([0x4C, 0]),
+};
+
 function attachWebHidListener(side, dev) {
   dev.addEventListener("inputreport", ev => {
     const d = new Uint8Array(ev.data.buffer);
@@ -1386,6 +1391,18 @@ function attachWebHidListener(side, dev) {
       const key = `${side}:${d[1]}:${d[2]}`;
       const cb = state.webhid.pending.get(key);
       if (cb) { state.webhid.pending.delete(key); cb(d); }
+      return;
+    }
+    // Zero-install browser-mode layer & one-shot sync (Windows, macOS, Linux, ChromeOS)
+    if (state.mode === "webhid" && (d[0] === 0x4C || d[0] === 0x4B)) {
+      const pkt = new Uint8Array(32);
+      pkt.set(d.subarray(0, Math.min(32, d.length)));
+      if (d[0] === 0x4C) webhidLastLayer[side] = pkt;
+      const other = side === "left" ? "right" : "left";
+      const otherDev = state.webhid[other];
+      if (otherDev?.opened) {
+        otherDev.sendReport(0, pkt).catch(() => {});
+      }
     }
   });
 }
@@ -1875,7 +1892,20 @@ document.getElementById("btnWebHid").onclick = async () => {
       if (d.productId === 0x4B38) { state.webhid.right = d; attachWebHidListener("right", d); }
     }
     state.mode = "webhid";
+    for (const [side, other] of [["left", "right"], ["right", "left"]]) {
+      const dev = state.webhid[side];
+      if (dev?.opened) {
+        const resync = new Uint8Array(32); resync[0] = 0x52; // 'R'
+        await dev.sendReport(0, resync).catch(() => {});
+        const lastOther = new Uint8Array(32);
+        lastOther.set(webhidLastLayer[other].subarray(0, 32));
+        await dev.sendReport(0, lastOther).catch(() => {});
+      }
+    }
     await syncAll();
+    if (state.webhid.left?.opened && state.webhid.right?.opened) {
+      toast("WebHID connected — live layer sync & EEPROM editing active on this OS");
+    }
   } catch (e) { toast(e.message, true); }
 };
 
@@ -2287,25 +2317,27 @@ const DL_EDITIONS = [
 
 const DL_SOFTWARE = [
   {
-    title: "Portable Split Sync Exe (Zero-Install Windows)",
-    tag: "Any Windows PC",
+    title: "Cross-OS Auto-Start Bridge (Win / Mac / Linux)",
+    tag: "All Desktop OSes",
     best: true,
-    desc: "Single 59 KB standalone Windows tray app (zero Python, zero pip, zero install). Copy to any Windows laptop or USB drive and double-click to sync Left <-> Right halves immediately, with 1-click Startup toggle.",
+    desc: "Runs 24/7 in background at OS login (even when closing apps/browsers) and hosts http://127.0.0.1:8765 Studio API. Also supports Direct WebHID layer sync in Chrome/Edge on ChromeOS/Mac/Linux/Win.",
     links: [
-      { label: "Kirtan-Split-Sync.exe", path: "Changeable-Layout-Studio/Layer-Sync-Bridge/Kirtan-Split-Sync.exe", primary: true },
-      { label: "kirtan_split_sync.c", path: "Changeable-Layout-Studio/Layer-Sync-Bridge/kirtan_split_sync.c" },
-    ],
-  },
-  {
-    title: "Full Windows Sync Bridge & Studio API",
-    tag: "Your Laptop Startup",
-    best: true,
-    desc: "Syncs layers between both USB halves (0x4B36 <-> 0x4B38), hosts http://127.0.0.1:8765 REST API, serves Keyboard-Studio.html, and auto-installs Windows Startup background sync.",
-    links: [
-      { label: "START-SPLIT-SYNC.bat", path: "Changeable-Layout-Studio/Layer-Sync-Bridge/START-SPLIT-SYNC.bat", primary: true },
+      { label: "START-SPLIT-SYNC.bat (Win)", path: "Changeable-Layout-Studio/Layer-Sync-Bridge/START-SPLIT-SYNC.bat", primary: true },
+      { label: "START-SPLIT-SYNC-MAC.command (Mac)", path: "Changeable-Layout-Studio/Layer-Sync-Bridge/START-SPLIT-SYNC-MAC.command", primary: true },
+      { label: "start-split-sync.sh (Linux)", path: "Changeable-Layout-Studio/Layer-Sync-Bridge/start-split-sync.sh", primary: true },
       { label: "split_sync_bridge.py", path: "Changeable-Layout-Studio/Layer-Sync-Bridge/split_sync_bridge.py" },
       { label: "Keyboard-Studio.html", path: "Changeable-Layout-Studio/Keyboard-Studio.html" },
       { label: "Studio README.txt", path: "Changeable-Layout-Studio/README.txt" },
+    ],
+  },
+  {
+    title: "Portable Split Sync Exe (Zero-Install Windows)",
+    tag: "Any Windows PC",
+    best: true,
+    desc: "Single 59 KB standalone Windows tray app (zero Python, zero pip, zero install). Double-click on any Windows laptop or USB drive to sync halves, with 1-click Startup toggle.",
+    links: [
+      { label: "Kirtan-Split-Sync.exe", path: "Changeable-Layout-Studio/Layer-Sync-Bridge/Kirtan-Split-Sync.exe", primary: true },
+      { label: "kirtan_split_sync.c", path: "Changeable-Layout-Studio/Layer-Sync-Bridge/kirtan_split_sync.c" },
     ],
   },
   {
@@ -2467,7 +2499,7 @@ function renderRepoFiles() {
   const rows = repoFilesCache.filter(f => {
     if (q && !f.path.toLowerCase().includes(q)) return false;
     if (extF === ".uf2" || extF === ".zip" || extF === ".apk" || extF === ".exe") return f.ext === extF;
-    if (extF === "SCRIPT") return f.ext === ".exe" || f.ext === ".py" || f.ext === ".bat";
+    if (extF === "SCRIPT") return [".exe", ".py", ".bat", ".sh", ".command"].includes(f.ext);
     if (extF === "SRC") return [".c", ".h", ".json", ".mk", "rules.mk", ".java", ".xml"].includes(f.ext);
     if (extF === "DOC") return [".html", ".txt", ".md"].includes(f.ext);
     return true;
