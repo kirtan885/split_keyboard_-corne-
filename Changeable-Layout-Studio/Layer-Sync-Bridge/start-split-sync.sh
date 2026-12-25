@@ -61,7 +61,8 @@ RestartSec=2
 WantedBy=default.target
 EOF
     systemctl --user daemon-reload
-    systemctl --user enable --now kirtan-split-sync.service
+    systemctl --user enable kirtan-split-sync.service
+    systemctl --user restart kirtan-split-sync.service
     echo "Installed and started systemd user service: kirtan-split-sync.service"
 else
     AUTOSTART_DIR="$HOME/.config/autostart"

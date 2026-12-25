@@ -142,6 +142,12 @@ def _open_linux_hidraw(pid):
 
 
 def open_raw_hid(pid):
+    if sys.platform.startswith("linux"):
+        # Prefer direct /dev/hidraw matching the QMK Raw HID report descriptor
+        # (hidapi's libusb backend on Linux reports usage_page=0, usage=0).
+        dev = _open_linux_hidraw(pid)
+        if dev is not None:
+            return dev
     if hid is not None:
         matches = [
             d for d in hid.enumerate(VENDOR_ID, pid)
@@ -154,7 +160,7 @@ def open_raw_hid(pid):
         dev.set_nonblocking(1)
         return dev
     if sys.platform.startswith("linux"):
-        return _open_linux_hidraw(pid)
+        return None
     raise RuntimeError("Python 'hidapi' package is not installed. Run: pip install hidapi")
 
 
